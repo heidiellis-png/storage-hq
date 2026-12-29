@@ -226,7 +226,11 @@ await refreshData();
 
 async function refreshData(){
 if(!household)return;
-const q=(table,archived)=>db.from(table).select("*").eq("household_id",household.id).is("archived_at",archived?"not.null":"null").order("created_at",{ascending:false});
+const q=(table,archived)=>{
+let query=db.from(table).select("*").eq("household_id",household.id);
+query=archived?query.not("archived_at","is",null):query.is("archived_at",null);
+return query.order("created_at",{ascending:false});
+};
 const [b,i,l,ab,ai,al]=await Promise.all([
 q("storage_boxes",false),q("storage_items",false),q("storage_locations",false),
 q("storage_boxes",true),q("storage_items",true),q("storage_locations",true)
