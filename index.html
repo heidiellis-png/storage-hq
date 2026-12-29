@@ -310,13 +310,11 @@ $("setup").classList.add("hidden");
 $("app").classList.remove("hidden");
 await refreshData();
 await openRequestedBox();
-}
-
-async function refreshData(){
+}async function refreshData(){
 if(!household)return;
 const q=(table,archived)=>{
 let query=db.from(table).select("*").eq("household_id",household.id);
-query=archived?query.not("archived_at","is",null):query.is("archived_at","is",null);
+query=archived?query.not("archived_at","is",null):query.is("archived_at",null);
 return query.order("created_at",{ascending:false});
 };
 const [b,i,l,ab,ai,al]=await Promise.all([
@@ -460,7 +458,9 @@ return msg("Couldn't save sub-location: "+created.error.message);
 location_id=created.data.id;
 }
 }
-let payload={name,location_id,location:fullLocation(location_id),description};
+let parentName=locations.find(l=>l.id===mainLocationId)?.name||"";
+let childName=locations.find(l=>l.id===location_id)?.name||"";
+let payload={name,location_id,location:location_id===mainLocationId?parentName:parentName+" → "+childName,description};
 let result=editBoxId
 ?await db.from("storage_boxes").update(payload).eq("id",editBoxId).eq("household_id",household.id)
 :await db.from("storage_boxes").insert({...payload,household_id:household.id,qr_code:crypto.randomUUID()});
@@ -552,9 +552,7 @@ function goAddItem(id){
 tab("items");
 $("itemBox").value=id;
 $("itemName").focus();
-}
-
-async function saveItemForm(){
+}async function saveItemForm(){
 if(busy)return;
 let name=$("itemName").value.trim();
 let box_id=$("itemBox").value;
