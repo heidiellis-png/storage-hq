@@ -23,11 +23,13 @@ p{line-height:1.45}
 .stat strong{display:block;font-size:27px}
 .stat span{font-size:13px;color:#59665d}
 input,textarea,select{width:100%;padding:13px;margin:6px 0 12px;border:1px solid #ddd8ce;border-radius:9px;font-size:16px;background:white;color:#25332b}
-textarea{min-height:120px}
+textarea{min-height:110px}
 button{padding:13px 15px;border:0;border-radius:9px;background:#243d32;color:white;font-size:15px;font-weight:650;margin:4px 0;cursor:pointer}
+button:disabled{opacity:.5}
 .full{width:100%}
 .secondary{background:#e4eadd;color:#243d32}
-.tabs{display:flex;gap:7px;overflow:auto;margin:12px 0}
+.danger{background:#f4e3df;color:#853f32}
+.tabs{display:flex;gap:7px;overflow:auto;margin:14px 0}
 .tabs button{white-space:nowrap;flex:1}
 .tabs button.active{background:#d69a7d;color:#25332b}
 .hidden{display:none!important}
@@ -37,9 +39,12 @@ button{padding:13px 15px;border:0;border-radius:9px;background:#243d32;color:whi
 .pill{display:inline-block;background:#e6eadd;border-radius:30px;padding:4px 9px;font-size:12px;margin:3px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .message{background:#eee6d9;padding:12px;border-radius:9px;margin:12px 0;overflow-wrap:anywhere}
-.code{font-size:18px;font-weight:bold;overflow-wrap:anywhere;background:#f5f1e9;padding:12px;border-radius:8px}
 .empty{text-align:center;padding:24px;color:#68736a}
-.contents-list{padding-left:22px;line-height:1.8;margin-top:8px}
+.contents-list{padding-left:22px;line-height:1.8;margin:8px 0}
+.search{font-size:17px;padding:16px}
+.voicebox{background:#e6eadd;border-radius:12px;padding:15px;margin:12px 0}
+.voicebutton{width:100%;font-size:17px;padding:17px}
+.conflict{border:1px solid #d69a7d;background:#fffaf5;padding:15px;border-radius:12px;margin:12px 0}
 </style>
 </head>
 <body>
@@ -52,7 +57,7 @@ button{padding:13px 15px;border:0;border-radius:9px;background:#243d32;color:whi
 <section class="hero">
 <div class="eyebrow">THE HOUSEHOLD INVENTORY</div>
 <h1>Everything has<br><span style="color:#d8b29a">its place.</span></h1>
-<p>Your shared place to keep track of what you own, where it lives and who's borrowed it.</p>
+<p>Your shared place to keep track of what you own and where it lives.</p>
 </section>
 
 <section id="login" class="card">
@@ -76,22 +81,25 @@ button{padding:13px 15px;border:0;border-radius:9px;background:#243d32;color:whi
 </section>
 
 <section id="app" class="hidden">
-<div class="card">
-<div class="row">
-<div>
-<div class="small">YOUR SHARED HOUSEHOLD</div>
-<h2 id="householdName">Storage HQ</h2>
-</div>
-<span class="pill">Connected</span>
-</div>
-<div class="small">Invitation code</div>
-<div class="code" id="inviteShown"></div>
-<button class="secondary" onclick="copyInvite()">Copy code</button>
-</div>
-
 <div class="grid">
 <div class="stat"><strong id="boxCount">0</strong><span>Storage boxes</span></div>
 <div class="stat"><strong id="itemCount">0</strong><span>Items stored</span></div>
+</div>
+
+<div class="card">
+<input id="homeSearch" class="search" placeholder="⌕  Search everything…" oninput="renderHomeSearch()">
+<div id="homeResults"></div>
+</div>
+
+<div class="voicebox">
+<div class="eyebrow">QUICK INVENTORY</div>
+<h2>Talk to Storage HQ</h2>
+<p class="small">Describe a box and its contents, or tell us which item you want to add to a box.</p>
+<button class="voicebutton" id="voiceButton" onclick="startVoice()">🎙 Speak your inventory</button>
+<div id="voiceStatus" class="small"></div>
+<textarea id="voiceText" placeholder="Or type what you would say here…"></textarea>
+<button class="full" onclick="processVoiceText()">Review what I've said</button>
+<div id="voiceReview"></div>
 </div>
 
 <nav class="tabs">
@@ -102,26 +110,26 @@ button{padding:13px 15px;border:0;border-radius:9px;background:#243d32;color:whi
 
 <section id="dashboardTab" class="card">
 <h2>Your storage</h2>
-<p>Start by creating a storage box, then add the things inside it.</p>
-<button class="full" onclick="showTab('boxes')">Manage storage boxes</button>
-<button class="secondary full" onclick="showTab('items')">Browse all items</button>
+<p>Search above to find something quickly, or choose a section below.</p>
+<button class="full" onclick="showTab('boxes')">View storage boxes</button>
+<button class="secondary full" onclick="showTab('items')">View all items</button>
 </section>
 
 <section id="boxesTab" class="hidden">
 <div class="card">
 <h2>Add a storage box</h2>
 <label>Box name</label>
-<input id="boxName" placeholder="e.g. Hand tools">
+<input id="boxName" placeholder="e.g. Stick, Sand & Seal">
 <label>Where is it stored?</label>
 <input id="boxLocation" placeholder="e.g. Garage">
 <label>What's inside this box?</label>
-<p class="small">Write each item on a new line. This is a contents overview for the box.</p>
-<textarea id="boxDescription" placeholder="Hammer&#10;Screwdriver set&#10;Pliers&#10;Tape measure"></textarea>
+<p class="small">Enter one thing per line. These will appear as a checklist-style list.</p>
+<textarea id="boxDescription" placeholder="Glue&#10;Sticky tape&#10;Masking tape&#10;Frog Tape"></textarea>
 <button class="full" onclick="addBox()">Save box</button>
 </div>
 <div class="card">
 <h2>Your boxes</h2>
-<div id="boxList" class="muted">Loading boxes…</div>
+<div id="boxList"></div>
 </div>
 </section>
 
@@ -141,9 +149,8 @@ button{padding:13px 15px;border:0;border-radius:9px;background:#243d32;color:whi
 <button class="full" onclick="addItem()">Save item</button>
 </div>
 <div class="card">
-<h2>Find an item</h2>
-<input id="search" placeholder="Search items or boxes…" oninput="renderItems()">
-<div id="itemList" class="muted">Loading items…</div>
+<h2>All items</h2>
+<div id="itemList"></div>
 </div>
 </section>
 </section>
@@ -156,308 +163,272 @@ const SUPABASE_URL="https://bezzqpwfuxphqojzlfcs.supabase.co";
 const SUPABASE_KEY="sb_publishable_SK_4pTctFAGNoNA7HNKKug_p6GTiHCL";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-let user=null;
-let household=null;
-let boxes=[];
-let items=[];
+let user=null,household=null,boxes=[],items=[];
+let pendingConflict=null;
 
 function msg(t){
  const e=document.getElementById("message");
  e.textContent=t;
  e.classList.remove("hidden");
 }
-
 function esc(s){
- return String(s??"").replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-
+function normal(s){return String(s||"").toLowerCase().trim().replace(/[^a-z0-9]+/g," ").trim()}
 function showTab(t){
- ["dashboard","boxes","items"].forEach(x=>
-  document.getElementById(x+"Tab").classList.toggle("hidden",x!==t)
- );
- document.querySelectorAll("[data-tab]").forEach(b=>
-  b.classList.toggle("active",b.dataset.tab===t)
- );
+ ["dashboard","boxes","items"].forEach(x=>document.getElementById(x+"Tab").classList.toggle("hidden",x!==t));
+ document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
  if(t==="boxes")renderBoxes();
  if(t==="items")renderItems();
 }
-
 async function signUp(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- if(!email||password.length<8)
-  return msg("Enter your email and a password of at least 8 characters.");
+ const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
+ if(!email||password.length<8)return msg("Enter your email and a password of at least 8 characters.");
  const {error}=await db.auth.signUp({email,password});
  msg(error?error.message:"Account created. Check your email for a confirmation link, then sign in.");
 }
-
 async function signIn(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- const {data,error}=await db.auth.signInWithPassword({email,password});
+ const {data,error}=await db.auth.signInWithPassword({email:document.getElementById("email").value.trim(),password:document.getElementById("password").value});
  if(error)return msg(error.message);
  await displayAccount(data.user);
 }
-
 async function resetPassword(){
  const email=document.getElementById("email").value.trim();
  if(!email)return msg("Enter your email address first.");
- const {error}=await db.auth.resetPasswordForEmail(email,{
-  redirectTo:location.origin+location.pathname
- });
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
  msg(error?error.message:"Password reset email sent.");
 }
-
 async function signOut(){
- await db.auth.signOut();
- user=null;
- household=null;
+ await db.auth.signOut();user=null;household=null;
  document.getElementById("app").classList.add("hidden");
  document.getElementById("setup").classList.add("hidden");
  document.getElementById("login").classList.remove("hidden");
  document.getElementById("signOutBtn").style.display="none";
 }
-
 async function displayAccount(u){
  user=u;
  document.getElementById("login").classList.add("hidden");
  document.getElementById("signOutBtn").style.display="block";
  document.getElementById("accountEmail").textContent=u.email;
-
- const {data,error}=await db.from("household_members")
-  .select("household_id,created_at")
-  .eq("user_id",u.id)
-  .order("created_at",{ascending:false})
-  .limit(1)
-  .maybeSingle();
-
- if(error){
-  document.getElementById("setup").classList.remove("hidden");
-  return msg("Couldn't find your household: "+error.message);
- }
+ const {data,error}=await db.from("household_members").select("household_id,created_at").eq("user_id",u.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(error){document.getElementById("setup").classList.remove("hidden");return msg("Couldn't find your household: "+error.message)}
  if(data)await loadHousehold(data.household_id);
  else document.getElementById("setup").classList.remove("hidden");
 }
-
 async function createHousehold(){
- const {data,error}=await db.rpc("create_storage_household",{
-  p_name:"Heidi & Rose's Storage HQ"
- });
+ const {data,error}=await db.rpc("create_storage_household",{p_name:"Heidi & Rose's Storage HQ"});
  if(error)return msg(error.message);
  await loadHousehold(data);
 }
-
 async function joinHousehold(){
  const code=document.getElementById("inviteCode").value.trim();
  if(!code)return msg("Enter the invitation code.");
- const {data,error}=await db.rpc("join_storage_household",{
-  p_invite_code:code
- });
+ const {data,error}=await db.rpc("join_storage_household",{p_invite_code:code});
  if(error)return msg(error.message);
  await loadHousehold(data);
 }
-
 async function loadHousehold(id){
- const {data,error}=await db.from("households")
-  .select("id,name,invite_code")
-  .eq("id",id)
-  .single();
+ const {data,error}=await db.from("households").select("id,name,invite_code").eq("id",id).single();
  if(error)return msg("Couldn't load household: "+error.message);
-
  household=data;
  document.getElementById("setup").classList.add("hidden");
  document.getElementById("app").classList.remove("hidden");
- document.getElementById("householdName").textContent=data.name;
- document.getElementById("inviteShown").textContent=data.invite_code||"Unavailable";
  await refreshData();
 }
-
-async function copyInvite(){
- try{
-  await navigator.clipboard.writeText(household.invite_code);
-  msg("Invitation code copied.");
- }catch(e){
-  msg("Press and hold the code to copy it.");
- }
-}
-
 async function refreshData(){
  if(!household)return;
-
  const [b,i]=await Promise.all([
-  db.from("storage_boxes").select("*")
-   .eq("household_id",household.id)
-   .order("created_at",{ascending:false}),
-  db.from("storage_items").select("*")
-   .eq("household_id",household.id)
-   .order("created_at",{ascending:false})
+  db.from("storage_boxes").select("*").eq("household_id",household.id).order("created_at",{ascending:false}),
+  db.from("storage_items").select("*").eq("household_id",household.id).order("created_at",{ascending:false})
  ]);
-
  if(b.error)return msg("Couldn't load boxes: "+b.error.message);
  if(i.error)return msg("Couldn't load items: "+i.error.message);
-
- boxes=b.data||[];
- items=i.data||[];
-
+ boxes=b.data||[];items=i.data||[];
  document.getElementById("boxCount").textContent=boxes.length;
- document.getElementById("itemCount").textContent=
-  items.reduce((n,x)=>n+(Number(x.quantity)||0),0);
-
- renderBoxes();
- renderItems();
- fillBoxSelect();
+ document.getElementById("itemCount").textContent=items.reduce((n,x)=>n+(Number(x.quantity)||0),0);
+ renderBoxes();renderItems();renderHomeSearch();fillBoxSelect();
 }
-
-async function addBox(){
- const name=document.getElementById("boxName").value.trim();
- const location=document.getElementById("boxLocation").value.trim();
- const description=document.getElementById("boxDescription").value.trim();
-
- if(!name)return msg("Please give your box a name.");
-
- const {error}=await db.from("storage_boxes").insert({
-  household_id:household.id,
-  name,
-  location,
-  description,
-  qr_code:crypto.randomUUID()
- });
-
- if(error)return msg("Couldn't save box: "+error.message);
-
- ["boxName","boxLocation","boxDescription"].forEach(id=>{
-  document.getElementById(id).value="";
- });
-
- await refreshData();
- msg("Storage box saved!");
-}
-
-function renderBoxes(){
- const el=document.getElementById("boxList");
- if(!el)return;
-
- if(!boxes.length){
-  el.innerHTML='<div class="empty">No boxes yet. Add your first box above.</div>';
-  return;
- }
-
- el.innerHTML=boxes.map(b=>{
-  const contents=(b.description||"")
-   .split(/\r?\n/)
-   .map(x=>x.trim())
-   .filter(Boolean);
-
-  const list=contents.length
-   ? '<ul class="contents-list">'+contents.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'
-   : '<p class="small">No contents listed yet.</p>';
-
-  const count=items.filter(i=>i.box_id===b.id).length;
-
-  return `
-   <div class="boxrow">
-    <strong>${esc(b.name)}</strong>
-    <div class="small">${esc(b.location||"No location added")}</div>
-    <div style="margin-top:12px">
-     <strong>Contents</strong>
-     ${list}
-    </div>
-    <span class="pill">${count} item types</span>
-   </div>
-  `;
- }).join("");
-}
-
 function fillBoxSelect(){
- const el=document.getElementById("itemBox");
- const current=el.value;
-
- el.innerHTML='<option value="">Choose a box</option>'+
-  boxes.map(b=>'<option value="'+esc(b.id)+'">'+
-   esc(b.name)+(b.location?" — "+esc(b.location):"")+
-  '</option>').join("");
-
+ const el=document.getElementById("itemBox"),current=el.value;
+ el.innerHTML='<option value="">Choose a box</option>'+boxes.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}${b.location?" — "+esc(b.location):""}</option>`).join("");
  if(boxes.some(b=>b.id===current))el.value=current;
 }
-
-async function addItem(){
- const name=document.getElementById("itemName").value.trim();
- const box_id=document.getElementById("itemBox").value;
- const category=document.getElementById("itemCategory").value.trim();
- const quantity=Number(document.getElementById("itemQuantity").value);
- const description=document.getElementById("itemDescription").value.trim();
-
- if(!name)return msg("Please enter an item name.");
- if(!box_id)return msg("Choose a storage box first.");
- if(!Number.isInteger(quantity)||quantity<0)
-  return msg("Enter a whole-number quantity.");
-
- const {error}=await db.from("storage_items").insert({
-  household_id:household.id,
-  box_id,
-  name,
-  category,
-  quantity,
-  description,
-  minimum_quantity:0,
-  is_consumable:false
- });
-
- if(error)return msg("Couldn't save item: "+error.message);
-
- ["itemName","itemCategory","itemDescription"].forEach(id=>{
-  document.getElementById(id).value="";
- });
- document.getElementById("itemQuantity").value="1";
-
- await refreshData();
- msg("Item saved!");
+async function addBox(){
+ const name=document.getElementById("boxName").value.trim(),location=document.getElementById("boxLocation").value.trim(),description=document.getElementById("boxDescription").value.trim();
+ if(!name)return msg("Please give your box a name.");
+ const {error}=await db.from("storage_boxes").insert({household_id:household.id,name,location,description,qr_code:crypto.randomUUID()});
+ if(error)return msg("Couldn't save box: "+error.message);
+ ["boxName","boxLocation","boxDescription"].forEach(id=>document.getElementById(id).value="");
+ await refreshData();msg("Storage box saved!");
 }
-
+function boxContents(b){
+ const typed=(b.description||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const stored=items.filter(i=>i.box_id===b.id);
+ const all=[...typed];
+ stored.forEach(i=>{
+  const label=i.name+(Number(i.quantity)>1?" × "+i.quantity:"");
+  if(!all.some(x=>normal(x)===normal(i.name)))all.push(label);
+ });
+ return all;
+}
+function renderBoxes(){
+ const el=document.getElementById("boxList");
+ if(!boxes.length){el.innerHTML='<div class="empty">No boxes yet. Add your first box above.</div>';return}
+ el.innerHTML=boxes.map(b=>{
+  const contents=boxContents(b);
+  const count=items.filter(i=>i.box_id===b.id).length;
+  return `<div class="boxrow">
+   <strong>${esc(b.name)}</strong>
+   <div class="small">${esc(b.location||"No location added")}</div>
+   <div style="margin-top:12px"><strong>Contents</strong>
+   ${contents.length?'<ul class="contents-list">'+contents.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>":'<p class="small">No contents listed yet.</p>'}
+   </div><span class="pill">${count} individually tracked item types</span>
+  </div>`;
+ }).join("");
+}
 function renderItems(){
  const el=document.getElementById("itemList");
  if(!el)return;
-
- const q=(document.getElementById("search")?.value||"")
-  .trim().toLowerCase();
-
- const filtered=items.filter(i=>{
+ if(!items.length){el.innerHTML='<div class="empty">No individual items yet.</div>';return}
+ el.innerHTML=items.map(i=>{
   const b=boxes.find(x=>x.id===i.box_id);
-  return [
-   i.name,i.description,i.category,b?.name,b?.location
-  ].join(" ").toLowerCase().includes(q);
- });
-
- if(!filtered.length){
-  el.innerHTML='<div class="empty">'+
-   (q?"No matching items found.":"No items yet. Add your first item above.")+
-   '</div>';
-  return;
- }
-
- el.innerHTML=filtered.map(i=>{
-  const b=boxes.find(x=>x.id===i.box_id);
-
-  return `
-   <div class="item">
-    <strong>${esc(i.name)}</strong>
-    <div class="small">
-     ${esc(b?.name||"Box unavailable")}
-     ${b?.location?" · "+esc(b.location):""}
-    </div>
-    <span class="pill">Qty: ${Number(i.quantity||0)}</span>
-    ${i.category?'<span class="pill">'+esc(i.category)+'</span>':""}
-    ${i.description?'<p>'+esc(i.description)+'</p>':""}
-   </div>
-  `;
+  return `<div class="item"><strong>${esc(i.name)}</strong>
+   <div class="small">${esc(b?.name||"Box unavailable")}${b?.location?" · "+esc(b.location):""}</div>
+   <span class="pill">Qty: ${Number(i.quantity||0)}</span>
+   ${i.category?'<span class="pill">'+esc(i.category)+'</span>':""}
+   ${i.description?'<p>'+esc(i.description)+'</p>':""}
+  </div>`;
  }).join("");
 }
+function renderHomeSearch(){
+ const el=document.getElementById("homeResults");
+ const q=normal(document.getElementById("homeSearch").value);
+ if(!q){el.innerHTML='<p class="small">Search your items, boxes and locations.</p>';return}
+ const foundBoxes=boxes.filter(b=>normal([b.name,b.location,b.description].join(" ")).includes(q));
+ const foundItems=items.filter(i=>{
+  const b=boxes.find(x=>x.id===i.box_id);
+  return normal([i.name,i.description,i.category,b?.name,b?.location].join(" ")).includes(q);
+ });
+ if(!foundBoxes.length&&!foundItems.length){el.innerHTML='<div class="empty">Nothing found. Try another search.</div>';return}
+ el.innerHTML=foundBoxes.map(b=>`<div class="item"><strong>▣ ${esc(b.name)}</strong><div class="small">${esc(b.location||"No location")}</div><ul class="contents-list">${boxContents(b).map(x=>"<li>"+esc(x)+"</li>").join("")}</ul></div>`).join("")+
+ foundItems.map(i=>{const b=boxes.find(x=>x.id===i.box_id);return `<div class="item"><strong>${esc(i.name)}</strong><div class="small">${esc(b?.name||"Box unavailable")}</div><span class="pill">Qty: ${Number(i.quantity||0)}</span></div>`}).join("");
+}
+async function saveItem(name,boxId,category="",quantity=1,description=""){
+ const {error}=await db.from("storage_items").insert({household_id:household.id,box_id:boxId,name,category,quantity,description,minimum_quantity:0,is_consumable:false});
+ if(error){msg("Couldn't save item: "+error.message);return false}
+ await refreshData();return true;
+}
+async function moveItem(item,boxId){
+ const {error}=await db.from("storage_items").update({box_id:boxId}).eq("id",item.id).eq("household_id",household.id);
+ if(error){msg("Couldn't move item: "+error.message);return}
+ await refreshData();msg(item.name+" has been moved to the new box.");
+}
+async function addItem(){
+ const name=document.getElementById("itemName").value.trim(),boxId=document.getElementById("itemBox").value,category=document.getElementById("itemCategory").value.trim(),quantity=Number(document.getElementById("itemQuantity").value),description=document.getElementById("itemDescription").value.trim();
+ if(!name)return msg("Please enter an item name.");
+ if(!boxId)return msg("Choose a storage box first.");
+ if(!Number.isInteger(quantity)||quantity<0)return msg("Enter a whole-number quantity.");
+ const existing=items.find(i=>normal(i.name)===normal(name)&&i.box_id!==boxId);
+ if(existing){showConflict(existing,boxId,name,category,quantity,description);return}
+ const ok=await saveItem(name,boxId,category,quantity,description);
+ if(ok){["itemName","itemCategory","itemDescription"].forEach(id=>document.getElementById(id).value="");document.getElementById("itemQuantity").value="1";msg("Item saved!")}
+}
+function showConflict(existing,newBoxId,name,category="",quantity=1,description=""){
+ const oldBox=boxes.find(b=>b.id===existing.box_id),newBox=boxes.find(b=>b.id===newBoxId);
+ pendingConflict={existing,newBoxId,name,category,quantity,description};
+ document.getElementById("voiceReview").innerHTML=`
+ <div class="conflict">
+ <strong>⚠️ This item is already assigned to a box.</strong>
+ <p><strong>${esc(existing.name)}</strong> is currently in <strong>${esc(oldBox?.name||"another box")}</strong>.</p>
+ <p>You've asked to put it in <strong>${esc(newBox?.name||"the selected box")}</strong>.</p>
+ <p>Do you want to change its assigned box?</p>
+ <button class="full" onclick="resolveConflict('move')">Yes, move it</button>
+ <button class="secondary full" onclick="resolveConflict('keep')">No, keep it where it is</button>
+ <button class="secondary full" onclick="resolveConflict('another')">It's another one — add a second item</button>
+ </div>`;
+ document.getElementById("voiceReview").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+async function resolveConflict(choice){
+ if(!pendingConflict)return;
+ const p=pendingConflict;pendingConflict=null;
+ document.getElementById("voiceReview").innerHTML="";
+ if(choice==="move"){await moveItem(p.existing,p.newBoxId);return}
+ if(choice==="keep"){msg("No changes made. The item remains in its existing box.");return}
+ if(choice==="another"){const ok=await saveItem(p.name,p.newBoxId,p.category,p.quantity,p.description);if(ok)msg("A second item has been added.");}
+}
 
-db.auth.getSession().then(({data})=>{
- if(data.session)displayAccount(data.session.user);
-});
+/* Voice dictation and basic phrase review */
+function startVoice(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){msg("Voice recognition isn't supported in this browser. Try Safari dictation using the keyboard microphone.");return}
+ const r=new Speech();r.lang="en-AU";r.interimResults=false;r.maxAlternatives=1;
+ document.getElementById("voiceStatus").textContent="Listening…";
+ document.getElementById("voiceButton").textContent="Listening…";
+ r.onresult=e=>{document.getElementById("voiceText").value=e.results[0][0].transcript;document.getElementById("voiceStatus").textContent="Speech captured. Check the words, then review.";processVoiceText()};
+ r.onerror=e=>{document.getElementById("voiceStatus").textContent="Couldn't capture speech. You can type it below.";document.getElementById("voiceButton").textContent="🎙 Speak your inventory"};
+ r.onend=()=>{document.getElementById("voiceButton").textContent="🎙 Speak your inventory"};
+ r.start();
+}
+function processVoiceText(){
+ const text=document.getElementById("voiceText").value.trim();
+ if(!text)return msg("Say or type what is in the box first.");
+ const lower=text.toLowerCase();
+ // Recognise a new box description in forms such as:
+ // "box called Stick, Sand and Seal in the garage contains glue, tape"
+ let name="",location="",contents="";
+ const boxMatch=text.match(/(?:box\s+(?:called|named)|create\s+(?:a\s+)?box\s+(?:called|named))\s+(.+?)(?:\s+(?:in|at)\s+(?:the\s+)?(.+?))?\s+(?:contains?|has|with)\s+(.+)$/i);
+ if(boxMatch){
+  name=boxMatch[1].trim().replace(/[,. ]+$/,"");
+  location=(boxMatch[2]||"").trim().replace(/[,. ]+$/,"");
+  contents=boxMatch[3].trim();
+  const parts=contents.split(/,|;|\band\b/).map(x=>x.trim().replace(/[.!?]+$/,"")).filter(Boolean);
+  document.getElementById("voiceReview").innerHTML=`
+   <div class="card">
+   <strong>Review new box</strong>
+   <label>Box name</label><input id="voiceBoxName" value="${esc(name)}">
+   <label>Location</label><input id="voiceBoxLocation" value="${esc(location)}" placeholder="e.g. Garage">
+   <label>Contents — one per line</label>
+   <textarea id="voiceBoxContents">${esc(parts.join("\n"))}</textarea>
+   <button class="full" onclick="saveVoiceBox()">Save this box and contents</button>
+   </div>`;
+  return;
+ }
+ // Recognise "add [item] to [box]" or "put [item] in [box]"
+ const addMatch=text.match(/(?:add|put|place)\s+(.+?)\s+(?:in|into|to)\s+(?:the\s+)?(.+?)(?:\s+box)?[.!?]*$/i);
+ if(addMatch){
+  const itemName=addMatch[1].trim(),boxName=addMatch[2].trim();
+  const b=boxes.find(x=>normal(x.name)===normal(boxName)||normal(x.name)===normal(boxName.replace(/\s+box$/i,"")));
+  if(!b){document.getElementById("voiceReview").innerHTML=`<div class="conflict">I couldn't find a box called <strong>${esc(boxName)}</strong>. Please check the box name or create the box first.</div>`;return}
+  const existing=items.find(i=>normal(i.name)===normal(itemName));
+  if(existing&&existing.box_id!==b.id){showConflict(existing,b.id,itemName);return}
+  document.getElementById("voiceReview").innerHTML=`<div class="card"><strong>Review item</strong><p>${esc(itemName)} → ${esc(b.name)}</p><button class="full" onclick="saveVoiceItem('${esc(itemName).replace(/'/g,"&#39;")}','${b.id}')">Save item</button></div>`;
+  return;
+ }
+ document.getElementById("voiceReview").innerHTML='<div class="conflict">I have captured your words, but I need a little more structure to file them correctly. Try: “Create a box called Stick, Sand and Seal in the garage containing glue, sticky tape and masking tape.”</div>';
+}
+async function saveVoiceBox(){
+ const name=document.getElementById("voiceBoxName").value.trim(),location=document.getElementById("voiceBoxLocation").value.trim(),description=document.getElementById("voiceBoxContents").value.trim();
+ if(!name)return msg("Please enter a box name.");
+ const duplicate=boxes.find(b=>normal(b.name)===normal(name));
+ if(duplicate)return msg("A box with that name already exists. Use the existing box instead.");
+ const {data,error}=await db.from("storage_boxes").insert({household_id:household.id,name,location,description,qr_code:crypto.randomUUID()}).select().single();
+ if(error)return msg("Couldn't save box: "+error.message);
+ const lines=description.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ for(const line of lines){
+  const {error:itemError}=await db.from("storage_items").insert({household_id:household.id,box_id:data.id,name:line,quantity:1,category:"",description:"",minimum_quantity:0,is_consumable:false});
+  if(itemError){msg("Box saved, but couldn't save "+line+": "+itemError.message);return}
+ }
+ document.getElementById("voiceReview").innerHTML="";
+ document.getElementById("voiceText").value="";
+ await refreshData();msg("Box and its contents have been saved!");
+}
+async function saveVoiceItem(name,boxId){
+ const existing=items.find(i=>normal(i.name)===normal(name)&&i.box_id!==boxId);
+ if(existing){showConflict(existing,boxId,name);return}
+ const ok=await saveItem(name,boxId);
+ if(ok){document.getElementById("voiceReview").innerHTML="";document.getElementById("voiceText").value="";msg("Item added to the box.");}
+}
+db.auth.getSession().then(({data})=>{if(data.session)displayAccount(data.session.user)});
 </script>
 </body>
 </html>
