@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#243d32">
 <title>Storage HQ</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--g:#243d32;--clay:#d69a7d;--paper:#f5f1e9;--sage:#e6eadd;--ink:#25332b;--muted:#68736a;--line:#e8e3d9}
 *{box-sizing:border-box}
@@ -16,6 +17,7 @@ main{max-width:720px;margin:auto;padding:16px 16px 50px}
 .eyebrow{color:var(--clay);font-size:11px;letter-spacing:2px;font-weight:800}
 h1{font:38px Georgia;margin:10px 0}
 h2{font:25px Georgia;margin:4px 0 12px}
+h3{font:20px Georgia}
 p{line-height:1.45}
 .card{background:white;padding:16px;border-radius:14px;margin:12px 0;box-shadow:0 2px 12px #26382b0a}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -43,6 +45,25 @@ button{padding:12px 14px;border:0;border-radius:9px;background:var(--g);color:wh
 label{font-size:14px;font-weight:650}
 .voice-panel{background:var(--sage);padding:13px;border-radius:10px;margin:8px 0 14px}
 .voice-panel textarea{background:white}
+.qr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.qr-label{background:white;border:1px solid #ddd;padding:14px;border-radius:10px;text-align:center;break-inside:avoid}
+.qr-label strong{display:block;overflow-wrap:anywhere;margin-bottom:8px}
+.qr-code{display:flex;justify-content:center;align-items:center;min-height:130px}
+.qr-code img{max-width:100%;height:auto}
+.detail-items .row{padding:9px 0}
+@media(max-width:430px){.qr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.qr-label{padding:8px}.qr-code{min-height:110px}}
+@media print{
+body{background:white}
+header,main>.hero,#login,#setup,.no-print,#app>nav,#app>.grid,#app>.card:not(#labelSheet),#app>section:not(#labelsTab),#message{display:none!important}
+main{max-width:none;padding:0}
+#app{display:block!important}
+#labelsTab{display:block!important}
+#labelSheet{display:block!important;border:0;box-shadow:none;margin:0;padding:0}
+.qr-grid{grid-template-columns:repeat(3,1fr);gap:8mm}
+.qr-label{border:1px solid #aaa;border-radius:0;padding:7mm;min-height:45mm}
+.qr-code{min-height:25mm}
+.qr-code img{width:25mm!important;height:25mm!important}
+}
 </style>
 </head>
 <body>
@@ -82,6 +103,7 @@ label{font-size:14px;font-weight:650}
 <div class="stat"><strong id="boxCount">0</strong><span>Active boxes</span></div>
 <div class="stat"><strong id="itemCount">0</strong><span>Tracked item quantity</span></div>
 </div>
+
 <div class="card">
 <input id="homeSearch" placeholder="⌕ Search items, boxes and locations…" oninput="renderSearch()">
 <div id="searchResults" class="small">Search your shared inventory.</div>
@@ -92,6 +114,7 @@ label{font-size:14px;font-weight:650}
 <button data-tab="boxes" onclick="tab('boxes')">Boxes</button>
 <button data-tab="items" onclick="tab('items')">Items</button>
 <button data-tab="locations" onclick="tab('locations')">Locations</button>
+<button data-tab="labels" onclick="tab('labels')">Print labels</button>
 <button data-tab="archive" onclick="tab('archive')">Archive</button>
 </nav>
 
@@ -100,35 +123,43 @@ label{font-size:14px;font-weight:650}
 <p>Manage your locations, boxes and individual items. Changes are shared with everyone in your household.</p>
 <button class="full" onclick="tab('locations')">Manage locations</button>
 <button class="secondary full" onclick="tab('boxes')">Manage boxes</button>
+<button class="secondary full" onclick="tab('labels')">Print box labels</button>
 </section>
 
 <section id="boxesTab" class="hidden">
 <div class="card">
 <h2 id="boxFormTitle">Add a storage box</h2>
 <input id="boxName" placeholder="Box name">
-<label>Location</label>
+<label>Main location</label>
 <select id="boxLocation"><option value="">Choose a location</option></select>
+<label>Sub-location (optional)</label>
+<input id="boxSubLocation" placeholder="e.g. Side wall shelf two">
 <label>Contents / notes (optional)</label>
-<textarea id="boxDescription" placeholder="One item or note per line"></textarea>
+<textarea id="boxDescription" placeholder="Optional notes about this box"></textarea>
 <button id="saveBoxBtn" class="full" onclick="saveBox()">Save box</button>
 <button id="cancelBoxBtn" class="secondary full hidden" onclick="cancelBoxEdit()">Cancel edit</button>
 </div>
 <div class="card"><h2>Active boxes</h2><div id="boxList"></div></div>
 </section>
 
+<section id="boxDetailTab" class="hidden">
+<div class="card">
+<button class="secondary no-print" onclick="tab('boxes')">← Back to boxes</button>
+<div id="boxDetail"></div>
+</div>
+</section>
+
 <section id="itemsTab" class="hidden">
 <div class="card">
 <h2 id="itemFormTitle">Add an item</h2>
-
 <div class="voice-panel">
-<label for="itemDictation">Describe what you're putting away</label>
-<textarea id="itemDictation" placeholder="For example: Put spare drill bits and measuring tape in the garage toolbox"></textarea>
+<label for="itemDictation">List what's inside the box</label>
+<textarea id="itemDictation" placeholder="For example: extension lead, drill bits, screws and tape measure"></textarea>
 <div class="actions">
 <button type="button" class="secondary" onclick="startDictation()">🎙 Dictate</button>
-<button type="button" onclick="reviewDictation()">Review what I said</button>
+<button type="button" onclick="reviewDictation()">Review list</button>
 </div>
-<p class="small">Speak naturally, or type a description. Check the suggested items and box before saving.</p>
-
+<p class="small">Just list the items. You will choose the box separately.</p>
 <div id="dictationReview" class="hidden">
 <label for="dictatedItems">Items (one per line — edit if needed)</label>
 <textarea id="dictatedItems"></textarea>
@@ -156,15 +187,36 @@ label{font-size:14px;font-weight:650}
 
 <section id="locationsTab" class="hidden">
 <div class="card">
-<h2 id="locationFormTitle">Add a location</h2>
-<label>Location name</label>
+<h2 id="locationFormTitle">Add a main location</h2>
+<label>Main location name</label>
 <input id="locationName" placeholder="e.g. Garage">
-<label>Inside another location? (optional)</label>
-<select id="locationParent"><option value="">Top-level location</option></select>
+<p class="small">Main locations are places such as Garage, Shed and Laundry. You can add a more specific sub-location when creating or editing a box.</p>
 <button id="saveLocationBtn" class="full" onclick="saveLocation()">Add location</button>
 <button id="cancelLocationBtn" class="secondary full hidden" onclick="cancelLocationEdit()">Cancel edit</button>
 </div>
 <div class="card"><h2>Your locations</h2><div id="locationList"></div></div>
+</section>
+
+<section id="labelsTab" class="hidden">
+<div class="card no-print">
+<h2>Print box labels</h2>
+<p>Select the tubs you want to label. Each QR code opens its matching box in Storage HQ.</p>
+<div class="actions">
+<button class="secondary" onclick="toggleAllLabels(true)">Select all</button>
+<button class="secondary" onclick="toggleAllLabels(false)">Clear selection</button>
+</div>
+<div id="labelChoices"></div>
+<button class="full" onclick="prepareLabels()">Create print sheet</button>
+<p class="small">Use the print option to save the sheet as a PDF or send it to a printer.</p>
+</div>
+<div id="labelSheet" class="card hidden">
+<div class="no-print actions">
+<button onclick="window.print()">Print / Save PDF</button>
+<button class="secondary" onclick="clearLabelSheet()">Back to selection</button>
+</div>
+<h2 class="no-print">Storage HQ box labels</h2>
+<div id="labelGrid" class="qr-grid"></div>
+</div>
 </section>
 
 <section id="archiveTab" class="hidden">
@@ -190,13 +242,19 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g," ").trim();
 
-function msg(s){$("message").textContent=s;$("message").classList.remove("hidden")}
+function msg(s){
+$("message").textContent=s;
+$("message").classList.remove("hidden");
+}
 function tab(t){
-["overview","boxes","items","locations","archive"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==t));
+["overview","boxes","items","locations","labels","archive","boxDetail"].forEach(x=>{
+let el=$(x+"Tab");
+if(el)el.classList.toggle("hidden",x!==t);
+});
 document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
 if(t==="archive")renderArchive();
+if(t==="labels")renderLabelChoices();
 }
-
 async function signUp(){
 let email=$("email").value.trim(),password=$("password").value;
 if(!email||password.length<8)return msg("Enter your email and a password of at least 8 characters.");
@@ -215,16 +273,22 @@ let {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origi
 msg(error?error.message:"Password reset email sent.");
 }
 async function signOut(){
-await db.auth.signOut();user=null;household=null;
-$("app").classList.add("hidden");$("setup").classList.add("hidden");
-$("login").classList.remove("hidden");$("signOutBtn").classList.add("hidden");
+await db.auth.signOut();
+user=null;household=null;
+$("app").classList.add("hidden");
+$("setup").classList.add("hidden");
+$("login").classList.remove("hidden");
+$("signOutBtn").classList.add("hidden");
 }
 async function displayAccount(u){
-user=u;$("login").classList.add("hidden");$("signOutBtn").classList.remove("hidden");
+user=u;
+$("login").classList.add("hidden");
+$("signOutBtn").classList.remove("hidden");
 $("accountEmail").textContent=u.email;
 let {data,error}=await db.from("household_members").select("household_id,created_at").eq("user_id",u.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
-if(error){$("setup").classList.remove("hidden");return msg("Couldn't find your household: "+error.message)}
-if(data)await loadHousehold(data.household_id);else $("setup").classList.remove("hidden");
+if(error){$("setup").classList.remove("hidden");return msg("Couldn't find your household: "+error.message);}
+if(data)await loadHousehold(data.household_id);
+else $("setup").classList.remove("hidden");
 }
 async function createHousehold(){
 let {data,error}=await db.rpc("create_storage_household",{p_name:"Heidi & Rose's Storage HQ"});
@@ -241,15 +305,18 @@ await loadHousehold(data);
 async function loadHousehold(id){
 let {data,error}=await db.from("households").select("id,name").eq("id",id).single();
 if(error)return msg("Couldn't load household: "+error.message);
-household=data;$("setup").classList.add("hidden");$("app").classList.remove("hidden");
+household=data;
+$("setup").classList.add("hidden");
+$("app").classList.remove("hidden");
 await refreshData();
+await openRequestedBox();
 }
 
 async function refreshData(){
 if(!household)return;
 const q=(table,archived)=>{
 let query=db.from(table).select("*").eq("household_id",household.id);
-query=archived?query.not("archived_at","is",null):query.is("archived_at",null);
+query=archived?query.not("archived_at","is",null):query.is("archived_at","is",null);
 return query.order("created_at",{ascending:false});
 };
 const [b,i,l,ab,ai,al]=await Promise.all([
@@ -259,11 +326,19 @@ q("storage_boxes",true),q("storage_items",true),q("storage_locations",true)
 for(const [r,n] of [[b,"boxes"],[i,"items"],[l,"locations"],[ab,"archived boxes"],[ai,"archived items"],[al,"archived locations"]]){
 if(r.error)return msg("Couldn't load "+n+": "+r.error.message);
 }
-boxes=b.data||[];items=i.data||[];locations=l.data||[];
-archivedBoxes=ab.data||[];archivedItems=ai.data||[];archivedLocations=al.data||[];
+boxes=b.data||[];
+items=i.data||[];
+locations=l.data||[];
+archivedBoxes=ab.data||[];
+archivedItems=ai.data||[];
+archivedLocations=al.data||[];
 $("boxCount").textContent=boxes.length;
 $("itemCount").textContent=items.reduce((n,x)=>n+(Number(x.quantity)||0),0);
-fillSelects();renderBoxes();renderItems();renderLocations();renderSearch();
+fillSelects();
+renderBoxes();
+renderItems();
+renderLocations();
+renderSearch();
 }
 
 function locationName(id,legacy=""){
@@ -277,46 +352,81 @@ let p=locations.find(x=>x.id===l.parent_id);
 return p?p.name+" → "+l.name:l.name;
 }
 function fillSelects(){
-let oldLoc=$("boxLocation").value,oldParent=$("locationParent").value,oldBox=$("itemBox").value,oldDictatedBox=$("dictatedBox").value;
-$("boxLocation").innerHTML='<option value="">Choose a location</option>'+locations.map(l=>`<option value="${esc(l.id)}">${esc(fullLocation(l.id))}</option>`).join("");
-$("locationParent").innerHTML='<option value="">Top-level location</option>'+locations.filter(l=>l.id!==editLocationId).map(l=>`<option value="${esc(l.id)}">${esc(fullLocation(l.id))}</option>`).join("");
-let boxOptions='<option value="">Choose a box</option>'+boxes.map(b=>`<option value="${esc(b.id)}">${esc(b.name)} — ${esc(locationName(b.location_id,b.location))}</option>`).join("");
+let oldLoc=$("boxLocation").value;
+let oldBox=$("itemBox").value;
+let oldDictatedBox=$("dictatedBox").value;
+let mainLocations=locations.filter(l=>!l.parent_id);
+$("boxLocation").innerHTML='<option value="">Choose a main location</option>'+
+mainLocations.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("");
+let boxOptions='<option value="">Choose a box</option>'+
+boxes.map(b=>`<option value="${esc(b.id)}">${esc(b.name)} — ${esc(fullLocation(b.location_id))}</option>`).join("");
 $("itemBox").innerHTML=boxOptions;
 $("dictatedBox").innerHTML=boxOptions;
-if(locations.some(x=>x.id===oldLoc))$("boxLocation").value=oldLoc;
-if(locations.some(x=>x.id===oldParent))$("locationParent").value=oldParent;
+if(mainLocations.some(x=>x.id===oldLoc))$("boxLocation").value=oldLoc;
 if(boxes.some(x=>x.id===oldBox))$("itemBox").value=oldBox;
 if(boxes.some(x=>x.id===oldDictatedBox))$("dictatedBox").value=oldDictatedBox;
 }
 
 function renderBoxes(){
 $("boxList").innerHTML=boxes.length?boxes.map(b=>{
-let its=items.filter(i=>i.box_id===b.id),notes=(b.description||"").split(/\r?\n/).filter(Boolean);
-return `<div class="row"><strong>${esc(b.name)}</strong><div class="small">${esc(locationName(b.location_id,b.location))}</div>${notes.length?`<p class="small">${esc(notes.join(" · "))}</p>`:""}<span class="pill">${its.length} tracked item types</span><div class="actions"><button class="secondary" onclick="editBox('${b.id}')">Edit</button><button class="danger" onclick="archiveBox('${b.id}')">Archive</button></div></div>`;
+let its=items.filter(i=>i.box_id===b.id);
+return `<div class="row">
+<strong>${esc(b.name)}</strong>
+<div class="small">${esc(fullLocation(b.location_id))}</div>
+<span class="pill">${its.length} tracked item types</span>
+<div class="actions">
+<button onclick="openBox('${b.id}')">View contents / QR</button>
+<button class="secondary" onclick="editBox('${b.id}')">Edit</button>
+<button class="danger" onclick="archiveBox('${b.id}')">Archive</button>
+</div></div>`;
 }).join(""):'<div class="empty">No active boxes yet. Add your first box above.</div>';
 }
 function renderItems(){
 $("itemList").innerHTML=items.length?items.map(i=>{
 let b=boxes.find(x=>x.id===i.box_id);
-return `<div class="row"><strong>${esc(i.name)}</strong><div class="small">${esc(b?.name||"Box unavailable")} · ${esc(b?locationName(b.location_id,b.location):"")}</div><span class="pill">Qty: ${Number(i.quantity||0)}</span>${i.category?`<span class="pill">${esc(i.category)}</span>`:""}${i.description?`<p>${esc(i.description)}</p>`:""}<div class="actions"><button class="secondary" onclick="editItem('${i.id}')">Edit / move</button><button class="danger" onclick="archiveItem('${i.id}')">Archive</button></div></div>`;
+return `<div class="row">
+<strong>${esc(i.name)}</strong>
+<div class="small">${esc(b?.name||"Box unavailable")} · ${esc(b?fullLocation(b.location_id):"")}</div>
+<span class="pill">Qty: ${Number(i.quantity||0)}</span>
+${i.category?`<span class="pill">${esc(i.category)}</span>`:""}
+${i.description?`<p>${esc(i.description)}</p>`:""}
+<div class="actions">
+<button class="secondary" onclick="editItem('${i.id}')">Edit / move</button>
+<button class="danger" onclick="archiveItem('${i.id}')">Archive</button>
+</div></div>`;
 }).join(""):'<div class="empty">No active items yet.</div>';
 }
+
 function renderLocations(){
 let roots=locations.filter(l=>!l.parent_id);
 function node(l){
-let kids=locations.filter(x=>x.parent_id===l.id),used=boxes.some(b=>b.location_id===l.id);
-return `<div class="row"><strong>${esc(l.name)}</strong><div class="small">${used?"Has boxes assigned":"No boxes assigned"}</div><div class="actions"><button class="secondary" onclick="editLocation('${l.id}')">Edit</button><button class="danger" onclick="archiveLocation('${l.id}')">Archive</button></div>${kids.map(c=>`<div class="sub"><strong>${esc(c.name)}</strong><div class="small">${boxes.some(b=>b.location_id===c.id)?"Has boxes assigned":"No boxes assigned"}</div><div class="actions"><button class="secondary" onclick="editLocation('${c.id}')">Edit</button><button class="danger" onclick="archiveLocation('${c.id}')">Archive</button></div></div>`).join("")}</div>`;
+let kids=locations.filter(x=>x.parent_id===l.id);
+let used=boxes.some(b=>b.location_id===l.id);
+return `<div class="row">
+<strong>${esc(l.name)}</strong>
+<div class="small">${used?"Has boxes assigned":"No boxes assigned"}</div>
+<div class="actions">
+<button class="secondary" onclick="editLocation('${l.id}')">Edit</button>
+<button class="danger" onclick="archiveLocation('${l.id}')">Archive</button>
+</div>
+${kids.map(c=>`<div class="sub"><strong>${esc(c.name)}</strong>
+<div class="small">${boxes.some(b=>b.location_id===c.id)?"Has boxes assigned":"No boxes assigned"}</div></div>`).join("")}
+</div>`;
 }
 $("locationList").innerHTML=roots.length?roots.map(node).join(""):'<div class="empty">No active locations.</div>';
 }
+
 function renderSearch(){
 let q=norm($("homeSearch").value);
-if(!q){$("searchResults").textContent="Search your shared inventory.";return}
-let bs=boxes.filter(b=>norm([b.name,locationName(b.location_id,b.location),b.description].join(" ")).includes(q));
-let its=items.filter(i=>{let b=boxes.find(x=>x.id===i.box_id);return norm([i.name,i.category,i.description,b?.name,b?locationName(b.location_id,b.location):""].join(" ")).includes(q)});
+if(!q){$("searchResults").textContent="Search your shared inventory.";return;}
+let bs=boxes.filter(b=>norm([b.name,fullLocation(b.location_id),b.description].join(" ")).includes(q));
+let its=items.filter(i=>{
+let b=boxes.find(x=>x.id===i.box_id);
+return norm([i.name,i.category,i.description,b?.name,b?fullLocation(b.location_id):""].join(" ")).includes(q);
+});
 let ls=locations.filter(l=>norm(fullLocation(l.id)).includes(q));
 let out=[
-...bs.map(b=>`<div class="row"><strong>▣ ${esc(b.name)}</strong><div class="small">${esc(locationName(b.location_id,b.location))}</div></div>`),
+...bs.map(b=>`<div class="row"><strong>▣ ${esc(b.name)}</strong><div class="small">${esc(fullLocation(b.location_id))}</div><button class="secondary" onclick="openBox('${b.id}')">Open box</button></div>`),
 ...its.map(i=>`<div class="row"><strong>${esc(i.name)}</strong><div class="small">${esc(boxes.find(b=>b.id===i.box_id)?.name||"Box unavailable")} · Qty ${Number(i.quantity)}</div></div>`),
 ...ls.map(l=>`<div class="row"><strong>⌂ ${esc(fullLocation(l.id))}</strong><div class="small">Location</div></div>`)
 ];
@@ -325,118 +435,217 @@ $("searchResults").innerHTML=out.length?out.join(""):'<div class="empty">Nothing
 
 async function saveBox(){
 if(busy)return;
-let name=$("boxName").value.trim(),location_id=$("boxLocation").value,description=$("boxDescription").value.trim();
+let name=$("boxName").value.trim();
+let mainLocationId=$("boxLocation").value;
+let subName=$("boxSubLocation").value.trim();
+let description=$("boxDescription").value.trim();
 if(!name)return msg("Please give your box a name.");
-if(!location_id)return msg("Choose a location for this box.");
+if(!mainLocationId)return msg("Choose a main location for this box.");
 if(boxes.some(b=>norm(b.name)===norm(name)&&b.id!==editBoxId))return msg("A box with that name already exists.");
-busy=true;$("saveBoxBtn").disabled=true;
-let payload={name,location_id,location:locationName(location_id),description};
-let result=editBoxId?await db.from("storage_boxes").update(payload).eq("id",editBoxId).eq("household_id",household.id):await db.from("storage_boxes").insert({...payload,household_id:household.id,qr_code:crypto.randomUUID()});
+busy=true;
+$("saveBoxBtn").disabled=true;
+
+let location_id=mainLocationId;
+if(subName){
+let child=locations.find(l=>l.parent_id===mainLocationId&&norm(l.name)===norm(subName));
+if(child)location_id=child.id;
+else{
+let created=await db.from("storage_locations").insert({
+household_id:household.id,name:subName,parent_id:mainLocationId
+}).select("id").single();
+if(created.error){
 busy=false;$("saveBoxBtn").disabled=false;
+return msg("Couldn't save sub-location: "+created.error.message);
+}
+location_id=created.data.id;
+}
+}
+let payload={name,location_id,location:fullLocation(location_id),description};
+let result=editBoxId
+?await db.from("storage_boxes").update(payload).eq("id",editBoxId).eq("household_id",household.id)
+:await db.from("storage_boxes").insert({...payload,household_id:household.id,qr_code:crypto.randomUUID()});
+busy=false;
+$("saveBoxBtn").disabled=false;
 if(result.error)return msg("Couldn't save box: "+result.error.message);
-let wasEdit=!!editBoxId;cancelBoxEdit();await refreshData();msg(wasEdit?"Box updated.":"Storage box saved.");
+let wasEdit=!!editBoxId;
+cancelBoxEdit();
+await refreshData();
+msg(wasEdit?"Box updated.":"Storage box saved.");
 }
 function editBox(id){
-let b=boxes.find(x=>x.id===id);if(!b)return;
-editBoxId=id;$("boxFormTitle").textContent="Edit storage box";
-$("boxName").value=b.name;$("boxLocation").value=b.location_id||"";
+let b=boxes.find(x=>x.id===id);
+if(!b)return;
+let loc=locations.find(x=>x.id===b.location_id);
+let parent=loc?.parent_id?locations.find(x=>x.id===loc.parent_id):loc;
+editBoxId=id;
+$("boxFormTitle").textContent="Edit storage box";
+$("boxName").value=b.name;
+$("boxLocation").value=parent?.id||b.location_id||"";
+$("boxSubLocation").value=loc?.parent_id?loc.name:"";
 $("boxDescription").value=b.description||"";
-$("saveBoxBtn").textContent="Save changes";$("cancelBoxBtn").classList.remove("hidden");
-tab("boxes");window.scrollTo({top:0,behavior:"smooth"});
+$("saveBoxBtn").textContent="Save changes";
+$("cancelBoxBtn").classList.remove("hidden");
+tab("boxes");
+window.scrollTo({top:0,behavior:"smooth"});
 }
 function cancelBoxEdit(){
-editBoxId=null;$("boxFormTitle").textContent="Add a storage box";
-$("boxName").value="";$("boxLocation").value="";$("boxDescription").value="";
-$("saveBoxBtn").textContent="Save box";$("cancelBoxBtn").classList.add("hidden");
+editBoxId=null;
+$("boxFormTitle").textContent="Add a storage box";
+$("boxName").value="";
+$("boxLocation").value="";
+$("boxSubLocation").value="";
+$("boxDescription").value="";
+$("saveBoxBtn").textContent="Save box";
+$("cancelBoxBtn").classList.add("hidden");
 }
 async function archiveBox(id){
 let b=boxes.find(x=>x.id===id);
 if(!b||!confirm(`Archive "${b.name}"? Its items stay linked and can be restored with the box.`))return;
 let {error}=await db.from("storage_boxes").update({archived_at:new Date().toISOString()}).eq("id",id).eq("household_id",household.id);
 if(error)return msg("Couldn't archive box: "+error.message);
-await refreshData();msg("Box archived. Its items are retained.");
+await refreshData();
+msg("Box archived. Its items are retained.");
+}
+
+function boxUrl(id){
+return location.origin+location.pathname+"?box="+encodeURIComponent(id);
+}
+function openBox(id){
+let b=boxes.find(x=>x.id===id);
+if(!b)return msg("That box could not be found.");
+let its=items.filter(i=>i.box_id===id);
+$("boxDetail").innerHTML=`
+<div class="eyebrow">STORAGE BOX</div>
+<h2>${esc(b.name)}</h2>
+<p class="small">${esc(fullLocation(b.location_id))}</p>
+${b.description?`<p>${esc(b.description)}</p>`:""}
+<div class="pill">${its.length} item types · ${its.reduce((n,i)=>n+(Number(i.quantity)||0),0)} total quantity</div>
+<h3>What's inside</h3>
+<div class="detail-items">
+${its.length?its.map(i=>`<div class="row">
+<strong>${esc(i.name)}</strong>
+<div class="small">Quantity: ${Number(i.quantity)||0}${i.category?" · "+esc(i.category):""}</div>
+${i.description?`<p>${esc(i.description)}</p>`:""}
+<button class="secondary no-print" onclick="editItem('${i.id}')">Edit item</button>
+</div>`).join(""):'<p class="small">No items have been added to this box yet.</p>'}
+</div>
+<div class="card">
+<h3>Box QR code</h3>
+<div id="detailQr" class="qr-code"></div>
+<p class="small">Scan this code to open this box in Storage HQ.</p>
+<button class="secondary no-print" onclick="selectOneLabel('${id}')">Add to print labels</button>
+</div>
+<div class="actions no-print">
+<button onclick="editBox('${id}')">Edit box</button>
+<button class="secondary" onclick="goAddItem('${id}')">Add an item</button>
+</div>`;
+if(window.QRCode){
+new QRCode($("detailQr"),{
+text:boxUrl(id),width:144,height:144,
+colorDark:"#243d32",colorLight:"#ffffff",
+correctLevel:QRCode.CorrectLevel.M
+});
+}
+tab("boxDetail");
+}
+function goAddItem(id){
+tab("items");
+$("itemBox").value=id;
+$("itemName").focus();
 }
 
 async function saveItemForm(){
 if(busy)return;
-let name=$("itemName").value.trim(),box_id=$("itemBox").value,category=$("itemCategory").value.trim(),quantity=Number($("itemQuantity").value),description=$("itemDescription").value.trim();
+let name=$("itemName").value.trim();
+let box_id=$("itemBox").value;
+let category=$("itemCategory").value.trim();
+let quantity=Number($("itemQuantity").value);
+let description=$("itemDescription").value.trim();
 if(!name)return msg("Enter an item name.");
 if(!box_id)return msg("Choose a storage box.");
 if(!Number.isInteger(quantity)||quantity<0)return msg("Enter a whole-number quantity.");
 if(items.some(i=>norm(i.name)===norm(name)&&i.box_id===box_id&&i.id!==editItemId))return msg("That item is already listed in this box. Edit its quantity instead.");
-busy=true;$("saveItemBtn").disabled=true;
+busy=true;
+$("saveItemBtn").disabled=true;
 let payload={name,box_id,category,quantity,description};
-let result=editItemId?await db.from("storage_items").update(payload).eq("id",editItemId).eq("household_id",household.id):await db.from("storage_items").insert({...payload,household_id:household.id,minimum_quantity:0,is_consumable:false});
-busy=false;$("saveItemBtn").disabled=false;
+let result=editItemId
+?await db.from("storage_items").update(payload).eq("id",editItemId).eq("household_id",household.id)
+:await db.from("storage_items").insert({...payload,household_id:household.id,minimum_quantity:0,is_consumable:false});
+busy=false;
+$("saveItemBtn").disabled=false;
 if(result.error)return msg("Couldn't save item: "+result.error.message);
-let wasEdit=!!editItemId;cancelItemEdit();await refreshData();msg(wasEdit?"Item updated.":"Item saved.");
+let wasEdit=!!editItemId;
+cancelItemEdit();
+await refreshData();
+msg(wasEdit?"Item updated.":"Item saved.");
 }
 function editItem(id){
-let i=items.find(x=>x.id===id);if(!i)return;
-editItemId=id;$("itemFormTitle").textContent="Edit item";
-$("itemName").value=i.name;$("itemBox").value=i.box_id;$("itemCategory").value=i.category||"";
-$("itemQuantity").value=i.quantity??1;$("itemDescription").value=i.description||"";
-$("saveItemBtn").textContent="Save changes";$("cancelItemBtn").classList.remove("hidden");
-tab("items");window.scrollTo({top:0,behavior:"smooth"});
+let i=items.find(x=>x.id===id);
+if(!i)return;
+editItemId=id;
+$("itemFormTitle").textContent="Edit item";
+$("itemName").value=i.name;
+$("itemBox").value=i.box_id;
+$("itemCategory").value=i.category||"";
+$("itemQuantity").value=i.quantity??1;
+$("itemDescription").value=i.description||"";
+$("saveItemBtn").textContent="Save changes";
+$("cancelItemBtn").classList.remove("hidden");
+tab("items");
+window.scrollTo({top:0,behavior:"smooth"});
 }
 function cancelItemEdit(){
-editItemId=null;$("itemFormTitle").textContent="Add an item";
-$("itemName").value="";$("itemBox").value="";$("itemCategory").value="";
-$("itemQuantity").value=1;$("itemDescription").value="";
-$("saveItemBtn").textContent="Save item";$("cancelItemBtn").classList.add("hidden");
+editItemId=null;
+$("itemFormTitle").textContent="Add an item";
+$("itemName").value="";
+$("itemBox").value="";
+$("itemCategory").value="";
+$("itemQuantity").value=1;
+$("itemDescription").value="";
+$("saveItemBtn").textContent="Save item";
+$("cancelItemBtn").classList.add("hidden");
 }
 async function archiveItem(id){
 let i=items.find(x=>x.id===id);
 if(!i||!confirm(`Archive "${i.name}"? You can restore it later.`))return;
 let {error}=await db.from("storage_items").update({archived_at:new Date().toISOString()}).eq("id",id).eq("household_id",household.id);
 if(error)return msg("Couldn't archive item: "+error.message);
-await refreshData();msg("Item archived.");
+await refreshData();
+msg("Item archived.");
 }
 
-/* Voice dictation: browser speech recognition where supported.
-   The user reviews the result before anything is saved. */
+/* Simple list dictation: review the list, then select the box. */
 function startDictation(){
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!Speech){
-return msg("Voice dictation isn't supported in this browser. You can still type in the box or use the microphone on your iPhone keyboard.");
-}
+if(!Speech)return msg("Voice dictation isn't supported here. Use the microphone on your iPhone keyboard instead.");
 try{
 speechRecognition=new Speech();
 speechRecognition.lang="en-AU";
 speechRecognition.interimResults=false;
 speechRecognition.maxAlternatives=1;
-speechRecognition.onstart=()=>msg("Listening… speak naturally, then pause.");
-speechRecognition.onerror=e=>msg("Dictation couldn't start: "+e.error+". You can type the description instead.");
+speechRecognition.onstart=()=>msg("Listening… list the items, then pause.");
+speechRecognition.onerror=e=>msg("Dictation couldn't start: "+e.error+". You can type the list instead.");
 speechRecognition.onresult=e=>{
 $("itemDictation").value=e.results[0][0].transcript;
-msg("Speech captured. Tap Review what I said to check it before saving.");
+msg("Speech captured. Review the list before saving.");
 };
 speechRecognition.onend=()=>{speechRecognition=null;};
 speechRecognition.start();
 }catch(e){
-msg("Couldn't start voice dictation. Try using your iPhone keyboard microphone instead.");
+msg("Couldn't start voice dictation. Try your iPhone keyboard microphone.");
 }
 }
 function reviewDictation(){
 let phrase=$("itemDictation").value.trim();
-if(!phrase)return msg("Say or type what you're putting away first.");
-let cleaned=phrase.replace(/^(please\s+)?(put|add|store|save|place)\s+/i,"").replace(/[.!?]+$/,"").trim();
-let itemText=cleaned,boxText="";
-let m=cleaned.match(/\s+in(?:to)?\s+(?:the\s+)?(.+)$/i);
-if(m){boxText=m[1].trim();itemText=cleaned.slice(0,m.index).trim();}
-itemText=itemText.replace(/^(some|the)\s+/i,"").trim();
-let names=itemText.split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean);
-if(!names.length)return msg("I couldn't identify an item name. Try saying the item followed by its box.");
+if(!phrase)return msg("Say or type a list of items first.");
+let cleaned=phrase.replace(/[.!?]+$/,"").trim();
+cleaned=cleaned.replace(/^(these are|items are|inside is|inside are)\s+/i,"");
+let names=cleaned.split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean);
+if(!names.length)return msg("I couldn't identify any items. Try a simple list separated by commas.");
 $("dictatedItems").value=names.join("\n");
 $("dictatedBox").value="";
-if(boxText){
-let target=norm(boxText);
-let match=boxes.find(b=>norm(b.name)===target)||boxes.find(b=>norm(b.name).includes(target)||target.includes(norm(b.name)));
-if(match)$("dictatedBox").value=match.id;
-else msg('I heard the box as "'+boxText+'", but couldn\'t match it to an existing box. Choose the correct box below.');
-}
 $("dictationReview").classList.remove("hidden");
-if(!boxText)msg("I found the item names. Choose their storage box before saving.");
+msg("Check the item list, choose the box, then save.");
 }
 async function saveDictatedItems(){
 let names=$("dictatedItems").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -445,7 +654,10 @@ if(!names.length)return msg("Add at least one item name.");
 if(!box_id)return msg("Choose the storage box for these items.");
 let duplicates=names.filter(n=>items.some(i=>norm(i.name)===norm(n)&&i.box_id===box_id));
 if(duplicates.length)return msg("Already listed in this box: "+duplicates.join(", ")+". Remove duplicates or update their quantities manually.");
-let payload=names.map(name=>({household_id:household.id,box_id,name,category:"",quantity:1,description:"",minimum_quantity:0,is_consumable:false}));
+let payload=names.map(name=>({
+household_id:household.id,box_id,name,category:"",
+quantity:1,description:"",minimum_quantity:0,is_consumable:false
+}));
 let {error}=await db.from("storage_items").insert(payload);
 if(error)return msg("Couldn't save dictated items: "+error.message);
 $("itemDictation").value="";
@@ -456,46 +668,129 @@ await refreshData();
 msg(names.length+" item"+(names.length===1?"":"s")+" saved after review.");
 }
 
+/* Main locations are managed here. Sub-locations are added when saving a box. */
 async function saveLocation(){
-let name=$("locationName").value.trim(),parent_id=$("locationParent").value||null;
+let name=$("locationName").value.trim();
 if(!name)return msg("Enter a location name.");
-if(locations.some(l=>norm(l.name)===norm(name)&&l.parent_id===parent_id&&l.id!==editLocationId))return msg("That location already exists at this level.");
-let payload={name,parent_id};
-let result=editLocationId?await db.from("storage_locations").update(payload).eq("id",editLocationId).eq("household_id",household.id):await db.from("storage_locations").insert({...payload,household_id:household.id});
+if(locations.some(l=>!l.parent_id&&norm(l.name)===norm(name)&&l.id!==editLocationId))return msg("That main location already exists.");
+let result=editLocationId
+?await db.from("storage_locations").update({name}).eq("id",editLocationId).eq("household_id",household.id)
+:await db.from("storage_locations").insert({name,parent_id:null,household_id:household.id});
 if(result.error)return msg("Couldn't save location: "+result.error.message);
-cancelLocationEdit();await refreshData();msg("Location saved.");
+cancelLocationEdit();
+await refreshData();
+msg("Location saved.");
 }
 function editLocation(id){
-let l=locations.find(x=>x.id===id);if(!l)return;
-editLocationId=id;fillSelects();$("locationName").value=l.name;$("locationParent").value=l.parent_id||"";
-$("locationFormTitle").textContent="Edit location";$("saveLocationBtn").textContent="Save changes";
-$("cancelLocationBtn").classList.remove("hidden");tab("locations");window.scrollTo({top:0,behavior:"smooth"});
+let l=locations.find(x=>x.id===id);
+if(!l||l.parent_id)return;
+editLocationId=id;
+$("locationName").value=l.name;
+$("locationFormTitle").textContent="Edit main location";
+$("saveLocationBtn").textContent="Save changes";
+$("cancelLocationBtn").classList.remove("hidden");
+tab("locations");
+window.scrollTo({top:0,behavior:"smooth"});
 }
 function cancelLocationEdit(){
-editLocationId=null;$("locationName").value="";$("locationParent").value="";
-$("locationFormTitle").textContent="Add a location";$("saveLocationBtn").textContent="Add location";
-$("cancelLocationBtn").classList.add("hidden");fillSelects();
+editLocationId=null;
+$("locationName").value="";
+$("locationFormTitle").textContent="Add a main location";
+$("saveLocationBtn").textContent="Add location";
+$("cancelLocationBtn").classList.add("hidden");
 }
 async function archiveLocation(id){
-let l=locations.find(x=>x.id===id);if(!l)return;
+let l=locations.find(x=>x.id===id);
+if(!l)return;
 if(locations.some(x=>x.parent_id===id))return msg("Move or archive its sub-locations first.");
 if(boxes.some(b=>b.location_id===id))return msg("Move the active boxes to another location before archiving this location.");
 if(!confirm(`Archive location "${l.name}"?`))return;
 let {error}=await db.from("storage_locations").update({archived_at:new Date().toISOString()}).eq("id",id).eq("household_id",household.id);
 if(error)return msg("Couldn't archive location: "+error.message);
-await refreshData();msg("Location archived.");
+await refreshData();
+msg("Location archived.");
 }
+
+/* QR label printing */
+function renderLabelChoices(){
+$("labelChoices").innerHTML=boxes.length?boxes.map(b=>`
+<label class="row" style="display:flex;gap:10px;align-items:center">
+<input class="label-choice" type="checkbox" value="${esc(b.id)}" style="width:auto;margin:0">
+<span>${esc(b.name)} <span class="small">— ${esc(fullLocation(b.location_id))}</span></span>
+</label>`).join(""):'<p class="empty">Add a box before creating labels.</p>';
+}
+function toggleAllLabels(on){
+document.querySelectorAll(".label-choice").forEach(x=>x.checked=on);
+}
+function selectOneLabel(id){
+tab("labels");
+renderLabelChoices();
+document.querySelectorAll(".label-choice").forEach(x=>x.checked=x.value===id);
+}
+function clearLabelSheet(){
+$("labelSheet").classList.add("hidden");
+}
+function prepareLabels(){
+let ids=[...document.querySelectorAll(".label-choice:checked")].map(x=>x.value);
+if(!ids.length)return msg("Select at least one box.");
+if(!window.QRCode)return msg("The QR code generator hasn't loaded. Check your internet connection and try again.");
+$("labelGrid").innerHTML=ids.map(id=>{
+let b=boxes.find(x=>x.id===id);
+return `<div class="qr-label">
+<strong>${esc(b.name)}</strong>
+<div class="qr-code" id="qr-${id}"></div>
+<span class="small">${esc(fullLocation(b.location_id))}</span>
+</div>`;
+}).join("");
+ids.forEach(id=>{
+new QRCode($("qr-"+id),{
+text:boxUrl(id),width:128,height:128,
+colorDark:"#243d32",colorLight:"#ffffff",
+correctLevel:QRCode.CorrectLevel.M
+});
+});
+$("labelSheet").classList.remove("hidden");
+}
+
+/* Archive and restore */
 function renderArchive(){
-$("archivedBoxes").innerHTML=archivedBoxes.length?archivedBoxes.map(b=>`<div class="row"><strong>${esc(b.name)}</strong><div class="small">${esc(b.location||"")}</div><button class="secondary" onclick="restoreRow('storage_boxes','${b.id}')">Restore box</button></div>`).join(""):'<p class="small">No archived boxes.</p>';
-$("archivedItems").innerHTML=archivedItems.length?archivedItems.map(i=>`<div class="row"><strong>${esc(i.name)}</strong><button class="secondary" onclick="restoreRow('storage_items','${i.id}')">Restore item</button></div>`).join(""):'<p class="small">No archived items.</p>';
-$("archivedLocations").innerHTML=archivedLocations.length?archivedLocations.map(l=>`<div class="row"><strong>${esc(l.name)}</strong><button class="secondary" onclick="restoreRow('storage_locations','${l.id}')">Restore location</button></div>`).join(""):'<p class="small">No archived locations.</p>';
+$("archivedBoxes").innerHTML=archivedBoxes.length?archivedBoxes.map(b=>`
+<div class="row"><strong>${esc(b.name)}</strong>
+<div class="small">${esc(b.location||"")}</div>
+<button class="secondary" onclick="restoreRow('storage_boxes','${b.id}')">Restore box</button>
+</div>`).join(""):'<p class="small">No archived boxes.</p>';
+$("archivedItems").innerHTML=archivedItems.length?archivedItems.map(i=>`
+<div class="row"><strong>${esc(i.name)}</strong>
+<button class="secondary" onclick="restoreRow('storage_items','${i.id}')">Restore item</button>
+</div>`).join(""):'<p class="small">No archived items.</p>';
+$("archivedLocations").innerHTML=archivedLocations.length?archivedLocations.map(l=>`
+<div class="row"><strong>${esc(l.name)}</strong>
+<button class="secondary" onclick="restoreRow('storage_locations','${l.id}')">Restore location</button>
+</div>`).join(""):'<p class="small">No archived locations.</p>';
 }
 async function restoreRow(table,id){
 let {error}=await db.from(table).update({archived_at:null}).eq("id",id).eq("household_id",household.id);
 if(error)return msg("Couldn't restore: "+error.message);
-await refreshData();renderArchive();msg("Restored.");
+await refreshData();
+renderArchive();
+msg("Restored.");
 }
-db.auth.getSession().then(({data})=>{if(data.session)displayAccount(data.session.user)});
+
+/* When a QR code is scanned, its box ID is read from the URL.
+   The user must sign in before household data is loaded. */
+async function openRequestedBox(){
+let id=new URLSearchParams(location.search).get("box");
+if(!id||!household)return;
+if(boxes.some(b=>b.id===id)){
+openBox(id);
+history.replaceState(null,"",location.pathname);
+}else{
+msg("That box could not be found in your active household. Check that you're signed into the correct account.");
+}
+}
+db.auth.getSession().then(({data})=>{
+if(data.session)displayAccount(data.session.user);
+});
 </script>
 </body>
 </html>
