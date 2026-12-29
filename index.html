@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -42,6 +41,8 @@ button{padding:12px 14px;border:0;border-radius:9px;background:var(--g);color:wh
 .actions button{font-size:13px;padding:9px 11px}
 .sub{margin:8px 0 8px 15px;padding-left:12px;border-left:2px solid var(--clay)}
 label{font-size:14px;font-weight:650}
+.voice-panel{background:var(--sage);padding:13px;border-radius:10px;margin:8px 0 14px}
+.voice-panel textarea{background:white}
 </style>
 </head>
 <body>
@@ -118,6 +119,25 @@ label{font-size:14px;font-weight:650}
 <section id="itemsTab" class="hidden">
 <div class="card">
 <h2 id="itemFormTitle">Add an item</h2>
+
+<div class="voice-panel">
+<label for="itemDictation">Describe what you're putting away</label>
+<textarea id="itemDictation" placeholder="For example: Put spare drill bits and measuring tape in the garage toolbox"></textarea>
+<div class="actions">
+<button type="button" class="secondary" onclick="startDictation()">🎙 Dictate</button>
+<button type="button" onclick="reviewDictation()">Review what I said</button>
+</div>
+<p class="small">Speak naturally, or type a description. Check the suggested items and box before saving.</p>
+
+<div id="dictationReview" class="hidden">
+<label for="dictatedItems">Items (one per line — edit if needed)</label>
+<textarea id="dictatedItems"></textarea>
+<label for="dictatedBox">Storage box</label>
+<select id="dictatedBox"><option value="">Choose a box</option></select>
+<button type="button" class="full" onclick="saveDictatedItems()">Save reviewed items</button>
+</div>
+</div>
+
 <label>Item name</label>
 <input id="itemName" placeholder="e.g. Camping lantern">
 <label>Storage box</label>
@@ -164,6 +184,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let user=null,household=null,boxes=[],items=[],locations=[];
 let archivedBoxes=[],archivedItems=[],archivedLocations=[];
 let editBoxId=null,editItemId=null,editLocationId=null,busy=false;
+let speechRecognition=null;
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -256,13 +277,16 @@ let p=locations.find(x=>x.id===l.parent_id);
 return p?p.name+" → "+l.name:l.name;
 }
 function fillSelects(){
-let oldLoc=$("boxLocation").value,oldParent=$("locationParent").value,oldBox=$("itemBox").value;
+let oldLoc=$("boxLocation").value,oldParent=$("locationParent").value,oldBox=$("itemBox").value,oldDictatedBox=$("dictatedBox").value;
 $("boxLocation").innerHTML='<option value="">Choose a location</option>'+locations.map(l=>`<option value="${esc(l.id)}">${esc(fullLocation(l.id))}</option>`).join("");
 $("locationParent").innerHTML='<option value="">Top-level location</option>'+locations.filter(l=>l.id!==editLocationId).map(l=>`<option value="${esc(l.id)}">${esc(fullLocation(l.id))}</option>`).join("");
-$("itemBox").innerHTML='<option value="">Choose a box</option>'+boxes.map(b=>`<option value="${esc(b.id)}">${esc(b.name)} — ${esc(locationName(b.location_id,b.location))}</option>`).join("");
+let boxOptions='<option value="">Choose a box</option>'+boxes.map(b=>`<option value="${esc(b.id)}">${esc(b.name)} — ${esc(locationName(b.location_id,b.location))}</option>`).join("");
+$("itemBox").innerHTML=boxOptions;
+$("dictatedBox").innerHTML=boxOptions;
 if(locations.some(x=>x.id===oldLoc))$("boxLocation").value=oldLoc;
 if(locations.some(x=>x.id===oldParent))$("locationParent").value=oldParent;
 if(boxes.some(x=>x.id===oldBox))$("itemBox").value=oldBox;
+if(boxes.some(x=>x.id===oldDictatedBox))$("dictatedBox").value=oldDictatedBox;
 }
 
 function renderBoxes(){
@@ -367,6 +391,69 @@ if(!i||!confirm(`Archive "${i.name}"? You can restore it later.`))return;
 let {error}=await db.from("storage_items").update({archived_at:new Date().toISOString()}).eq("id",id).eq("household_id",household.id);
 if(error)return msg("Couldn't archive item: "+error.message);
 await refreshData();msg("Item archived.");
+}
+
+/* Voice dictation: browser speech recognition where supported.
+   The user reviews the result before anything is saved. */
+function startDictation(){
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!Speech){
+return msg("Voice dictation isn't supported in this browser. You can still type in the box or use the microphone on your iPhone keyboard.");
+}
+try{
+speechRecognition=new Speech();
+speechRecognition.lang="en-AU";
+speechRecognition.interimResults=false;
+speechRecognition.maxAlternatives=1;
+speechRecognition.onstart=()=>msg("Listening… speak naturally, then pause.");
+speechRecognition.onerror=e=>msg("Dictation couldn't start: "+e.error+". You can type the description instead.");
+speechRecognition.onresult=e=>{
+$("itemDictation").value=e.results[0][0].transcript;
+msg("Speech captured. Tap Review what I said to check it before saving.");
+};
+speechRecognition.onend=()=>{speechRecognition=null;};
+speechRecognition.start();
+}catch(e){
+msg("Couldn't start voice dictation. Try using your iPhone keyboard microphone instead.");
+}
+}
+function reviewDictation(){
+let phrase=$("itemDictation").value.trim();
+if(!phrase)return msg("Say or type what you're putting away first.");
+let cleaned=phrase.replace(/^(please\s+)?(put|add|store|save|place)\s+/i,"").replace(/[.!?]+$/,"").trim();
+let itemText=cleaned,boxText="";
+let m=cleaned.match(/\s+in(?:to)?\s+(?:the\s+)?(.+)$/i);
+if(m){boxText=m[1].trim();itemText=cleaned.slice(0,m.index).trim();}
+itemText=itemText.replace(/^(some|the)\s+/i,"").trim();
+let names=itemText.split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean);
+if(!names.length)return msg("I couldn't identify an item name. Try saying the item followed by its box.");
+$("dictatedItems").value=names.join("\n");
+$("dictatedBox").value="";
+if(boxText){
+let target=norm(boxText);
+let match=boxes.find(b=>norm(b.name)===target)||boxes.find(b=>norm(b.name).includes(target)||target.includes(norm(b.name)));
+if(match)$("dictatedBox").value=match.id;
+else msg('I heard the box as "'+boxText+'", but couldn\'t match it to an existing box. Choose the correct box below.');
+}
+$("dictationReview").classList.remove("hidden");
+if(!boxText)msg("I found the item names. Choose their storage box before saving.");
+}
+async function saveDictatedItems(){
+let names=$("dictatedItems").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+let box_id=$("dictatedBox").value;
+if(!names.length)return msg("Add at least one item name.");
+if(!box_id)return msg("Choose the storage box for these items.");
+let duplicates=names.filter(n=>items.some(i=>norm(i.name)===norm(n)&&i.box_id===box_id));
+if(duplicates.length)return msg("Already listed in this box: "+duplicates.join(", ")+". Remove duplicates or update their quantities manually.");
+let payload=names.map(name=>({household_id:household.id,box_id,name,category:"",quantity:1,description:"",minimum_quantity:0,is_consumable:false}));
+let {error}=await db.from("storage_items").insert(payload);
+if(error)return msg("Couldn't save dictated items: "+error.message);
+$("itemDictation").value="";
+$("dictatedItems").value="";
+$("dictationReview").classList.add("hidden");
+$("dictatedBox").value="";
+await refreshData();
+msg(names.length+" item"+(names.length===1?"":"s")+" saved after review.");
 }
 
 async function saveLocation(){
