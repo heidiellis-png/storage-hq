@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -51,13 +52,14 @@ button{width:100%;padding:15px;border:0;border-radius:9px;background:#243d32;col
 <div class="account">
 <h2>Welcome to Storage HQ</h2>
 <p id="accountEmail"></p>
+
+<div id="householdSetup">
 <p>Create your shared household, or join one with an invitation code.</p>
-
 <button onclick="createHousehold()">Create Heidi &amp; Rose's Storage HQ</button>
-
 <p class="small">Already have an invitation code?</p>
 <input id="inviteCode" placeholder="Enter household invitation code" autocomplete="off">
 <button class="secondary" onclick="joinHousehold()">Join household</button>
+</div>
 
 <div id="householdResult" class="hidden">
 <h2 id="householdName"></h2>
@@ -117,7 +119,7 @@ async function signIn(){
   return;
  }
 
- displayAccount(data.user);
+ await displayAccount(data.user);
 }
 
 async function resetPassword(){
@@ -152,8 +154,11 @@ async function createHousehold(){
   return;
  }
 
- await loadHousehold(data);
- showMessage("Your household has been created!");
+ const loaded = await loadHousehold(data);
+
+ if(loaded){
+  showMessage("Your household has been created!");
+ }
 }
 
 async function joinHousehold(){
@@ -173,8 +178,11 @@ async function joinHousehold(){
   return;
  }
 
- await loadHousehold(data);
- showMessage("You've joined the household!");
+ const loaded = await loadHousehold(data);
+
+ if(loaded){
+  showMessage("You've joined the household!");
+ }
 }
 
 async function loadHousehold(id){
@@ -185,8 +193,8 @@ async function loadHousehold(id){
   .single();
 
  if(error){
-  showMessage("Household created, but couldn't load its invitation details: " + error.message);
-  return;
+  showMessage("Couldn't load household details: " + error.message);
+  return false;
  }
 
  currentInviteCode = data.invite_code || "";
@@ -195,7 +203,10 @@ async function loadHousehold(id){
  document.getElementById("shownCode").textContent =
   currentInviteCode || "Invitation code unavailable";
 
+ document.getElementById("householdSetup").classList.add("hidden");
  document.getElementById("householdResult").classList.remove("hidden");
+
+ return true;
 }
 
 async function copyInvite(){
@@ -218,15 +229,33 @@ async function signOut(){
  document.getElementById("signedIn").classList.add("hidden");
  document.getElementById("login").classList.remove("hidden");
  document.getElementById("householdResult").classList.add("hidden");
+ document.getElementById("householdSetup").classList.remove("hidden");
 
  showMessage("You've signed out.");
 }
 
-function displayAccount(user){
+async function displayAccount(user){
  document.getElementById("login").classList.add("hidden");
  document.getElementById("signedIn").classList.remove("hidden");
  document.getElementById("accountEmail").textContent = user.email;
  document.getElementById("message").classList.add("hidden");
+
+ const {data,error} = await db
+  .from("household_members")
+  .select("household_id,created_at")
+  .eq("user_id",user.id)
+  .order("created_at",{ascending:false})
+  .limit(1)
+  .maybeSingle();
+
+ if(error){
+  showMessage("Couldn't find your household: " + error.message);
+  return;
+ }
+
+ if(data){
+  await loadHousehold(data.household_id);
+ }
 }
 
 db.auth.getSession().then(({data})=>{
