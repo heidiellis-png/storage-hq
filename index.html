@@ -3,266 +3,303 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#243d32">
 <title>Storage HQ</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f5f1e9;color:#25332b;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
-header{background:#243d32;color:white;padding:20px;font-weight:bold}
-main{max-width:500px;margin:auto;padding:22px}
-.hero{background:#243d32;color:white;padding:28px;border-radius:18px;margin:10px 0 24px}
+header{background:#243d32;color:white;padding:17px 20px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+main{max-width:650px;margin:auto;padding:18px}
+.hero{background:#243d32;color:white;padding:23px;border-radius:17px;margin:5px 0 18px}
 .eyebrow{color:#d69a7d;font-size:11px;letter-spacing:2px;font-weight:bold}
-h1{font:42px Georgia;margin:18px 0}
-em{color:#d8b29a}
-p{line-height:1.5}
-h2{font:27px Georgia}
-input{width:100%;padding:15px;margin:7px 0 12px;border:1px solid #ddd8ce;border-radius:9px;font-size:16px;background:white}
-button{width:100%;padding:15px;border:0;border-radius:9px;background:#243d32;color:white;font-size:16px;font-weight:bold;margin:5px 0;cursor:pointer}
+h1{font:38px Georgia;margin:12px 0}
+h2{font:26px Georgia;margin:8px 0 12px}
+p{line-height:1.45}
+.card{background:white;padding:17px;border-radius:13px;margin:12px 0;box-shadow:0 2px 10px #26382b0a}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#e6eadd;padding:15px;border-radius:12px}
+.stat strong{display:block;font-size:27px}
+.stat span{font-size:13px;color:#59665d}
+input,textarea,select{width:100%;padding:13px;margin:6px 0 12px;border:1px solid #ddd8ce;border-radius:9px;font-size:16px;background:white;color:#25332b}
+textarea{min-height:75px}
+button{padding:13px 15px;border:0;border-radius:9px;background:#243d32;color:white;font-size:15px;font-weight:650;margin:4px 0;cursor:pointer}
+.full{width:100%}
 .secondary{background:#e4eadd;color:#243d32}
-#message{padding:12px;border-radius:9px;background:#eee6d9;margin-top:15px;line-height:1.5;overflow-wrap:anywhere}
-.hidden{display:none}
-.account{background:white;padding:18px;border-radius:12px;margin:12px 0}
-.code{font-size:20px;letter-spacing:1px;font-weight:bold;overflow-wrap:anywhere;background:#f5f1e9;padding:14px;border-radius:9px}
-.small{font-size:13px;color:#59665d}
+.tabs{display:flex;gap:7px;overflow:auto;margin:12px 0}
+.tabs button{white-space:nowrap;flex:1}
+.tabs button.active{background:#d69a7d;color:#25332b}
+.hidden{display:none!important}
+.muted,.small{font-size:13px;color:#68736a}
+.item,.boxrow{border-top:1px solid #eee9e0;padding:12px 0}
+.item:first-child,.boxrow:first-child{border-top:0}
+.pill{display:inline-block;background:#e6eadd;border-radius:30px;padding:4px 9px;font-size:12px;margin:3px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.message{background:#eee6d9;padding:12px;border-radius:9px;margin:12px 0;overflow-wrap:anywhere}
+.code{font-size:18px;font-weight:bold;overflow-wrap:anywhere;background:#f5f1e9;padding:12px;border-radius:8px}
+.empty{text-align:center;padding:24px;color:#68736a}
 </style>
 </head>
 <body>
-<header>▣ Storage HQ</header>
+<header>
+<span>▣ Storage HQ</span>
+<button class="secondary" onclick="signOut()" id="signOutBtn" style="display:none">Sign out</button>
+</header>
 <main>
-
 <section class="hero">
 <div class="eyebrow">THE HOUSEHOLD INVENTORY</div>
-<h1>Everything has<br><em>its place.</em></h1>
+<h1>Everything has<br><span style="color:#d8b29a">its place.</span></h1>
 <p>Your shared place to keep track of what you own, where it lives and who's borrowed it.</p>
 </section>
 
-<section id="login">
+<section id="login" class="card">
 <h2>Welcome home.</h2>
 <p>Sign in or create your household account.</p>
 <input id="email" type="email" placeholder="Email address" autocomplete="email">
 <input id="password" type="password" placeholder="Password" autocomplete="current-password">
-<button onclick="signIn()">Sign in</button>
-<button class="secondary" onclick="signUp()">Create account</button>
-<button class="secondary" onclick="resetPassword()">Forgot password?</button>
+<button class="full" onclick="signIn()">Sign in</button>
+<button class="secondary full" onclick="signUp()">Create account</button>
+<button class="secondary full" onclick="resetPassword()">Forgot password?</button>
 </section>
 
-<section id="signedIn" class="hidden">
-<div class="account">
+<section id="setup" class="card hidden">
 <h2>Welcome to Storage HQ</h2>
-<p id="accountEmail"></p>
-
-<div id="householdSetup">
+<p id="accountEmail" class="muted"></p>
 <p>Create your shared household, or join one with an invitation code.</p>
-<button onclick="createHousehold()">Create Heidi &amp; Rose's Storage HQ</button>
+<button class="full" onclick="createHousehold()">Create Heidi &amp; Rose's Storage HQ</button>
 <p class="small">Already have an invitation code?</p>
-<input id="inviteCode" placeholder="Enter household invitation code" autocomplete="off">
-<button class="secondary" onclick="joinHousehold()">Join household</button>
+<input id="inviteCode" placeholder="Household invitation code">
+<button class="secondary full" onclick="joinHousehold()">Join household</button>
+</section>
+
+<section id="app" class="hidden">
+<div class="card">
+<div class="row">
+<div>
+<div class="small">YOUR SHARED HOUSEHOLD</div>
+<h2 id="householdName">Storage HQ</h2>
+</div>
+<span class="pill">Connected</span>
+</div>
+<div class="small">Invitation code</div>
+<div class="code" id="inviteShown"></div>
+<button class="secondary" onclick="copyInvite()">Copy code</button>
 </div>
 
-<div id="householdResult" class="hidden">
-<h2 id="householdName"></h2>
-<p>Share this private invitation code with Rose:</p>
-<div class="code" id="shownCode"></div>
-<button class="secondary" onclick="copyInvite()">Copy invitation code</button>
-<p class="small">Only share this code with the person you want to join your household.</p>
+<div class="grid">
+<div class="stat"><strong id="boxCount">0</strong><span>Storage boxes</span></div>
+<div class="stat"><strong id="itemCount">0</strong><span>Items stored</span></div>
 </div>
 
-<button class="secondary" onclick="signOut()">Sign out</button>
+<nav class="tabs">
+<button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Overview</button>
+<button data-tab="boxes" onclick="showTab('boxes')">Boxes</button>
+<button data-tab="items" onclick="showTab('items')">Items</button>
+</nav>
+
+<section id="dashboardTab" class="card">
+<h2>Your storage</h2>
+<p>Start by creating a storage box, then add the things inside it.</p>
+<button class="full" onclick="showTab('boxes')">Manage storage boxes</button>
+<button class="secondary full" onclick="showTab('items')">Browse all items</button>
+</section>
+
+<section id="boxesTab" class="hidden">
+<div class="card">
+<h2>Add a storage box</h2>
+<label>Box name</label>
+<input id="boxName" placeholder="e.g. Christmas decorations">
+<label>Where is it stored?</label>
+<input id="boxLocation" placeholder="e.g. Garage shelf 2">
+<label>Description (optional)</label>
+<textarea id="boxDescription" placeholder="What's in this box?"></textarea>
+<button class="full" onclick="addBox()">Save box</button>
+</div>
+<div class="card">
+<h2>Your boxes</h2>
+<div id="boxList" class="muted">Loading boxes…</div>
 </div>
 </section>
 
-<div id="message" class="hidden" role="status"></div>
+<section id="itemsTab" class="hidden">
+<div class="card">
+<h2>Add an item</h2>
+<label>Item name</label>
+<input id="itemName" placeholder="e.g. Camping lantern">
+<label>Storage box</label>
+<select id="itemBox"><option value="">Choose a box</option></select>
+<label>Category</label>
+<input id="itemCategory" placeholder="e.g. Camping, Kitchen, Tools">
+<label>Quantity</label>
+<input id="itemQuantity" type="number" min="0" step="1" value="1">
+<label>Description (optional)</label>
+<textarea id="itemDescription" placeholder="Details about this item"></textarea>
+<button class="full" onclick="addItem()">Save item</button>
+</div>
+<div class="card">
+<h2>Find an item</h2>
+<input id="search" placeholder="Search items or boxes…" oninput="renderItems()">
+<div id="itemList" class="muted">Loading items…</div>
+</div>
+</section>
+</section>
+<div id="message" class="message hidden" role="status"></div>
 </main>
 
 <script>
-const SUPABASE_URL = "https://bezzqpwfuxphqojzlfcs.supabase.co";
-const SUPABASE_KEY = "sb_publishable_SK_4pTctFAGNoNA7HNKKug_p6GTiHCL";
+const SUPABASE_URL="https://bezzqpwfuxphqojzlfcs.supabase.co";
+const SUPABASE_KEY="sb_publishable_SK_4pTctFAGNoNA7HNKKug_p6GTiHCL";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let user=null,household=null,boxes=[],items=[];
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let currentInviteCode = "";
-
-function showMessage(text){
- const box = document.getElementById("message");
- box.textContent = text;
- box.classList.remove("hidden");
+function msg(t){
+ const e=document.getElementById("message");
+ e.textContent=t;
+ e.classList.remove("hidden");
 }
-
+function esc(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function showTab(t){
+ ["dashboard","boxes","items"].forEach(x=>document.getElementById(x+"Tab").classList.toggle("hidden",x!==t));
+ document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
+ if(t==="boxes")renderBoxes();
+ if(t==="items")renderItems();
+}
 async function signUp(){
- const email = document.getElementById("email").value.trim();
- const password = document.getElementById("password").value;
-
- if(!email || password.length < 8){
-  showMessage("Enter your email and a password of at least 8 characters.");
-  return;
- }
-
- const {error} = await db.auth.signUp({email,password});
-
- if(error){
-  showMessage(error.message);
-  return;
- }
-
- showMessage("Account created! Check your email for a confirmation link, then come back and sign in.");
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email||password.length<8)return msg("Enter your email and a password of at least 8 characters.");
+ const {error}=await db.auth.signUp({email,password});
+ msg(error?error.message:"Account created. Check your email for a confirmation link, then sign in.");
 }
-
 async function signIn(){
- const email = document.getElementById("email").value.trim();
- const password = document.getElementById("password").value;
-
- const {data,error} = await db.auth.signInWithPassword({email,password});
-
- if(error){
-  showMessage(error.message);
-  return;
- }
-
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error)return msg(error.message);
  await displayAccount(data.user);
 }
-
 async function resetPassword(){
- const email = document.getElementById("email").value.trim();
-
- if(!email){
-  showMessage("Enter your email address first.");
-  return;
- }
-
- const {error} = await db.auth.resetPasswordForEmail(email,{
-  redirectTo:window.location.origin + window.location.pathname
- });
-
- showMessage(error ? error.message : "Password reset email sent. Check your inbox.");
+ const email=document.getElementById("email").value.trim();
+ if(!email)return msg("Enter your email address first.");
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+ msg(error?error.message:"Password reset email sent.");
 }
-
-async function createHousehold(){
- const {data:sessionData} = await db.auth.getSession();
-
- if(!sessionData.session){
-  showMessage("Please sign in again.");
-  return;
- }
-
- const {data,error} = await db.rpc("create_storage_household",{
-  p_name:"Heidi & Rose's Storage HQ"
- });
-
- if(error){
-  showMessage("Couldn't create the household: " + error.message);
-  return;
- }
-
- const loaded = await loadHousehold(data);
-
- if(loaded){
-  showMessage("Your household has been created!");
- }
-}
-
-async function joinHousehold(){
- const code = document.getElementById("inviteCode").value.trim();
-
- if(!code){
-  showMessage("Enter the invitation code shared with you.");
-  return;
- }
-
- const {data,error} = await db.rpc("join_storage_household",{
-  p_invite_code:code
- });
-
- if(error){
-  showMessage("Couldn't join the household: " + error.message);
-  return;
- }
-
- const loaded = await loadHousehold(data);
-
- if(loaded){
-  showMessage("You've joined the household!");
- }
-}
-
-async function loadHousehold(id){
- const {data,error} = await db
-  .from("households")
-  .select("id,name,invite_code")
-  .eq("id",id)
-  .single();
-
- if(error){
-  showMessage("Couldn't load household details: " + error.message);
-  return false;
- }
-
- currentInviteCode = data.invite_code || "";
-
- document.getElementById("householdName").textContent = data.name;
- document.getElementById("shownCode").textContent =
-  currentInviteCode || "Invitation code unavailable";
-
- document.getElementById("householdSetup").classList.add("hidden");
- document.getElementById("householdResult").classList.remove("hidden");
-
- return true;
-}
-
-async function copyInvite(){
- if(!currentInviteCode){
-  showMessage("No invitation code is available yet.");
-  return;
- }
-
- try{
-  await navigator.clipboard.writeText(currentInviteCode);
-  showMessage("Invitation code copied.");
- }catch(e){
-  showMessage("Press and hold the invitation code to copy it.");
- }
-}
-
 async function signOut(){
  await db.auth.signOut();
-
- document.getElementById("signedIn").classList.add("hidden");
+ user=null;household=null;
+ document.getElementById("app").classList.add("hidden");
+ document.getElementById("setup").classList.add("hidden");
  document.getElementById("login").classList.remove("hidden");
- document.getElementById("householdResult").classList.add("hidden");
- document.getElementById("householdSetup").classList.remove("hidden");
-
- showMessage("You've signed out.");
+ document.getElementById("signOutBtn").style.display="none";
 }
-
-async function displayAccount(user){
+async function displayAccount(u){
+ user=u;
  document.getElementById("login").classList.add("hidden");
- document.getElementById("signedIn").classList.remove("hidden");
- document.getElementById("accountEmail").textContent = user.email;
- document.getElementById("message").classList.add("hidden");
-
- const {data,error} = await db
-  .from("household_members")
-  .select("household_id,created_at")
-  .eq("user_id",user.id)
-  .order("created_at",{ascending:false})
-  .limit(1)
-  .maybeSingle();
-
- if(error){
-  showMessage("Couldn't find your household: " + error.message);
-  return;
- }
-
- if(data){
-  await loadHousehold(data.household_id);
- }
+ document.getElementById("signOutBtn").style.display="block";
+ document.getElementById("accountEmail").textContent=u.email;
+ const {data,error}=await db.from("household_members").select("household_id,created_at").eq("user_id",u.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(error){document.getElementById("setup").classList.remove("hidden");return msg("Couldn't find your household: "+error.message);}
+ if(data){await loadHousehold(data.household_id);}
+ else document.getElementById("setup").classList.remove("hidden");
 }
-
-db.auth.getSession().then(({data})=>{
- if(data.session){
-  displayAccount(data.session.user);
- }
-});
+async function createHousehold(){
+ const {data,error}=await db.rpc("create_storage_household",{p_name:"Heidi & Rose's Storage HQ"});
+ if(error)return msg(error.message);
+ await loadHousehold(data);
+}
+async function joinHousehold(){
+ const code=document.getElementById("inviteCode").value.trim();
+ if(!code)return msg("Enter the invitation code.");
+ const {data,error}=await db.rpc("join_storage_household",{p_invite_code:code});
+ if(error)return msg(error.message);
+ await loadHousehold(data);
+}
+async function loadHousehold(id){
+ const {data,error}=await db.from("households").select("id,name,invite_code").eq("id",id).single();
+ if(error)return msg("Couldn't load household: "+error.message);
+ household=data;
+ document.getElementById("setup").classList.add("hidden");
+ document.getElementById("app").classList.remove("hidden");
+ document.getElementById("householdName").textContent=data.name;
+ document.getElementById("inviteShown").textContent=data.invite_code||"Unavailable";
+ await refreshData();
+}
+async function copyInvite(){
+ try{await navigator.clipboard.writeText(household.invite_code);msg("Invitation code copied.");}
+ catch(e){msg("Press and hold the code to copy it.");}
+}
+async function refreshData(){
+ if(!household)return;
+ const [b,i]=await Promise.all([
+  db.from("storage_boxes").select("*").eq("household_id",household.id).order("created_at",{ascending:false}),
+  db.from("storage_items").select("*").eq("household_id",household.id).order("created_at",{ascending:false})
+ ]);
+ if(b.error)return msg("Couldn't load boxes: "+b.error.message);
+ if(i.error)return msg("Couldn't load items: "+i.error.message);
+ boxes=b.data||[];items=i.data||[];
+ document.getElementById("boxCount").textContent=boxes.length;
+ document.getElementById("itemCount").textContent=items.reduce((n,x)=>n+(Number(x.quantity)||0),0);
+ renderBoxes();renderItems();fillBoxSelect();
+}
+async function addBox(){
+ const name=document.getElementById("boxName").value.trim();
+ const location=document.getElementById("boxLocation").value.trim();
+ const description=document.getElementById("boxDescription").value.trim();
+ if(!name)return msg("Please give your box a name.");
+ const {error}=await db.from("storage_boxes").insert({
+  household_id:household.id,name,location,description,qr_code:crypto.randomUUID()
+ });
+ if(error)return msg("Couldn't save box: "+error.message);
+ ["boxName","boxLocation","boxDescription"].forEach(id=>document.getElementById(id).value="");
+ await refreshData();msg("Storage box saved!");
+}
+function renderBoxes(){
+ const el=document.getElementById("boxList");
+ if(!el)return;
+ if(!boxes.length){el.innerHTML='<div class="empty">No boxes yet. Add your first box above.</div>';return;}
+ el.innerHTML=boxes.map(b=>'<div class="boxrow"><strong>'+esc(b.name)+'</strong><div class="small">'+esc(b.location||"No location added")+'</div>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'<span class="pill">'+items.filter(i=>i.box_id===b.id).length+' item types</span></div>').join("");
+}
+function fillBoxSelect(){
+ const el=document.getElementById("itemBox");
+ const current=el.value;
+ el.innerHTML='<option value="">Choose a box</option>'+boxes.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+(b.location?" — "+esc(b.location):"")+'</option>').join("");
+ if(boxes.some(b=>b.id===current))el.value=current;
+}
+async function addItem(){
+ const name=document.getElementById("itemName").value.trim();
+ const box_id=document.getElementById("itemBox").value;
+ const category=document.getElementById("itemCategory").value.trim();
+ const quantity=Number(document.getElementById("itemQuantity").value);
+ const description=document.getElementById("itemDescription").value.trim();
+ if(!name)return msg("Please enter an item name.");
+ if(!box_id)return msg("Choose a storage box first.");
+ if(!Number.isInteger(quantity)||quantity<0)return msg("Enter a whole-number quantity.");
+ const {error}=await db.from("storage_items").insert({
+  household_id:household.id,box_id,name,category,quantity,description,minimum_quantity:0,is_consumable:false
+ });
+ if(error)return msg("Couldn't save item: "+error.message);
+ ["itemName","itemCategory","itemDescription"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("itemQuantity").value="1";
+ await refreshData();msg("Item saved!");
+}
+function renderItems(){
+ const el=document.getElementById("itemList");
+ if(!el)return;
+ const q=(document.getElementById("search")?.value||"").trim().toLowerCase();
+ const filtered=items.filter(i=>{
+  const b=boxes.find(x=>x.id===i.box_id);
+  return [i.name,i.description,i.category,b?.name,b?.location].join(" ").toLowerCase().includes(q);
+ });
+ if(!filtered.length){el.innerHTML='<div class="empty">'+(q?"No matching items found.":"No items yet. Add your first item above.")+'</div>';return;}
+ el.innerHTML=filtered.map(i=>{
+  const b=boxes.find(x=>x.id===i.box_id);
+  return '<div class="item"><strong>'+esc(i.name)+'</strong><div class="small">'+esc(b?.name||"Box unavailable")+(b?.location?" · "+esc(b.location):"")+'</div><span class="pill">Qty: '+Number(i.quantity||0)+'</span>'+(i.category?'<span class="pill">'+esc(i.category)+'</span>':'')+(i.description?'<p>'+esc(i.description)+'</p>':'')+'</div>';
+ }).join("");
+}
+db.auth.getSession().then(({data})=>{if(data.session)displayAccount(data.session.user);});
 </script>
 </body>
 </html>
