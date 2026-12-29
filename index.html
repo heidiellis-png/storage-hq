@@ -20,14 +20,17 @@ h2{font:27px Georgia}
 input{width:100%;padding:15px;margin:7px 0 12px;border:1px solid #ddd8ce;border-radius:9px;font-size:16px;background:white}
 button{width:100%;padding:15px;border:0;border-radius:9px;background:#243d32;color:white;font-size:16px;font-weight:bold;margin:5px 0;cursor:pointer}
 .secondary{background:#e4eadd;color:#243d32}
-#message{padding:12px;border-radius:9px;background:#eee6d9;margin-top:15px;line-height:1.5}
+#message{padding:12px;border-radius:9px;background:#eee6d9;margin-top:15px;line-height:1.5;overflow-wrap:anywhere}
 .hidden{display:none}
-.account{background:white;padding:18px;border-radius:12px}
+.account{background:white;padding:18px;border-radius:12px;margin:12px 0}
+.code{font-size:20px;letter-spacing:1px;font-weight:bold;overflow-wrap:anywhere;background:#f5f1e9;padding:14px;border-radius:9px}
+.small{font-size:13px;color:#59665d}
 </style>
 </head>
 <body>
 <header>▣ Storage HQ</header>
 <main>
+
 <section class="hero">
 <div class="eyebrow">THE HOUSEHOLD INVENTORY</div>
 <h1>Everything has<br><em>its place.</em></h1>
@@ -46,14 +49,29 @@ button{width:100%;padding:15px;border:0;border-radius:9px;background:#243d32;col
 
 <section id="signedIn" class="hidden">
 <div class="account">
-<h2>You're signed in!</h2>
+<h2>Welcome to Storage HQ</h2>
 <p id="accountEmail"></p>
-<p>Your Storage HQ account is connected.</p>
-<p>Next we'll set up your shared household with Rose and connect your boxes and items.</p>
-<button onclick="signOut()">Sign out</button>
+<p>Create your shared household, or join one with an invitation code.</p>
+
+<button onclick="createHousehold()">Create Heidi &amp; Rose's Storage HQ</button>
+
+<p class="small">Already have an invitation code?</p>
+<input id="inviteCode" placeholder="Enter household invitation code" autocomplete="off">
+<button class="secondary" onclick="joinHousehold()">Join household</button>
+
+<div id="householdResult" class="hidden">
+<h2 id="householdName"></h2>
+<p>Share this private invitation code with Rose:</p>
+<div class="code" id="shownCode"></div>
+<button class="secondary" onclick="copyInvite()">Copy invitation code</button>
+<p class="small">Only share this code with the person you want to join your household.</p>
+</div>
+
+<button class="secondary" onclick="signOut()">Sign out</button>
 </div>
 </section>
-<div id="message" class="hidden"></div>
+
+<div id="message" class="hidden" role="status"></div>
 </main>
 
 <script>
@@ -61,55 +79,160 @@ const SUPABASE_URL = "https://bezzqpwfuxphqojzlfcs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SK_4pTctFAGNoNA7HNKKug_p6GTiHCL";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentInviteCode = "";
 
 function showMessage(text){
- const box=document.getElementById("message");
- box.textContent=text;
+ const box = document.getElementById("message");
+ box.textContent = text;
  box.classList.remove("hidden");
 }
 
 async function signUp(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- if(!email||password.length<8){showMessage("Enter your email and a password of at least 8 characters.");return;}
- const {error}=await db.auth.signUp({email,password});
- if(error){showMessage(error.message);return;}
+ const email = document.getElementById("email").value.trim();
+ const password = document.getElementById("password").value;
+
+ if(!email || password.length < 8){
+  showMessage("Enter your email and a password of at least 8 characters.");
+  return;
+ }
+
+ const {error} = await db.auth.signUp({email,password});
+
+ if(error){
+  showMessage(error.message);
+  return;
+ }
+
  showMessage("Account created! Check your email for a confirmation link, then come back and sign in.");
 }
 
 async function signIn(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){showMessage(error.message);return;}
+ const email = document.getElementById("email").value.trim();
+ const password = document.getElementById("password").value;
+
+ const {data,error} = await db.auth.signInWithPassword({email,password});
+
+ if(error){
+  showMessage(error.message);
+  return;
+ }
+
  displayAccount(data.user);
 }
 
 async function resetPassword(){
- const email=document.getElementById("email").value.trim();
- if(!email){showMessage("Enter your email address first.");return;}
- const {error}=await db.auth.resetPasswordForEmail(email,{
-  redirectTo:window.location.origin+window.location.pathname
+ const email = document.getElementById("email").value.trim();
+
+ if(!email){
+  showMessage("Enter your email address first.");
+  return;
+ }
+
+ const {error} = await db.auth.resetPasswordForEmail(email,{
+  redirectTo:window.location.origin + window.location.pathname
  });
- showMessage(error?error.message:"Password reset email sent. Check your inbox.");
+
+ showMessage(error ? error.message : "Password reset email sent. Check your inbox.");
+}
+
+async function createHousehold(){
+ const {data:sessionData} = await db.auth.getSession();
+
+ if(!sessionData.session){
+  showMessage("Please sign in again.");
+  return;
+ }
+
+ const {data,error} = await db.rpc("create_storage_household",{
+  p_name:"Heidi & Rose's Storage HQ"
+ });
+
+ if(error){
+  showMessage("Couldn't create the household: " + error.message);
+  return;
+ }
+
+ await loadHousehold(data);
+ showMessage("Your household has been created!");
+}
+
+async function joinHousehold(){
+ const code = document.getElementById("inviteCode").value.trim();
+
+ if(!code){
+  showMessage("Enter the invitation code shared with you.");
+  return;
+ }
+
+ const {data,error} = await db.rpc("join_storage_household",{
+  p_invite_code:code
+ });
+
+ if(error){
+  showMessage("Couldn't join the household: " + error.message);
+  return;
+ }
+
+ await loadHousehold(data);
+ showMessage("You've joined the household!");
+}
+
+async function loadHousehold(id){
+ const {data,error} = await db
+  .from("households")
+  .select("id,name,invite_code")
+  .eq("id",id)
+  .single();
+
+ if(error){
+  showMessage("Household created, but couldn't load its invitation details: " + error.message);
+  return;
+ }
+
+ currentInviteCode = data.invite_code || "";
+
+ document.getElementById("householdName").textContent = data.name;
+ document.getElementById("shownCode").textContent =
+  currentInviteCode || "Invitation code unavailable";
+
+ document.getElementById("householdResult").classList.remove("hidden");
+}
+
+async function copyInvite(){
+ if(!currentInviteCode){
+  showMessage("No invitation code is available yet.");
+  return;
+ }
+
+ try{
+  await navigator.clipboard.writeText(currentInviteCode);
+  showMessage("Invitation code copied.");
+ }catch(e){
+  showMessage("Press and hold the invitation code to copy it.");
+ }
 }
 
 async function signOut(){
  await db.auth.signOut();
+
  document.getElementById("signedIn").classList.add("hidden");
  document.getElementById("login").classList.remove("hidden");
+ document.getElementById("householdResult").classList.add("hidden");
+
  showMessage("You've signed out.");
 }
 
 function displayAccount(user){
  document.getElementById("login").classList.add("hidden");
  document.getElementById("signedIn").classList.remove("hidden");
- document.getElementById("accountEmail").textContent=user.email;
+ document.getElementById("accountEmail").textContent = user.email;
  document.getElementById("message").classList.add("hidden");
 }
 
 db.auth.getSession().then(({data})=>{
- if(data.session) displayAccount(data.session.user);
+ if(data.session){
+  displayAccount(data.session.user);
+ }
 });
 </script>
 </body>
